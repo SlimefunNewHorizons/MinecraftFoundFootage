@@ -157,6 +157,7 @@ MIT License
 
 - **Original Development** - [SpacePotatoee](https://github.com/SpacePotatoee)
 - **AI Update & Integration** - [Chagui68](https://github.com/Chagui68)
+- **Contributors** - [Squidkiller](https://github.com/mporter012), [Billy_Hilde](https://github.com/BillyHilde), [ElFo2K](https://github.com/ElFo2K), [Ilgaz](https://github.com/ilgax), [JackStar](https://github.com/JackStar6677-1), [Ray](https://github.com/RayTheMaymay), [Hadwin](https://github.com/HadwinOFE), [ItzSkyeYT](https://github.com/ItzSkyeYT), Mel B, [N4TH4NOT](https://github.com/N4TH4NOT)
 - **AI Libraries** - JavaAI, VoiceJavaAI, JavaChatAI
 - **Voice API** - Simple Voice Chat API
 - **Animations** - GeckoLib

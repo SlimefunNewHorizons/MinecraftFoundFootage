@@ -7,12 +7,25 @@
 	"authors": [
 		"SpacePotato",
 		"Herr Chaos",
-		"MetaOne - Russian Translation"
+		"MetaOne - Russian Translation",
+		"Chagui68"
+	],
+	"contributors": [
+		"Squidkiller",
+		"Billy_Hilde",
+		"ElFo2K",
+		"Ilgaz",
+		"JackStar",
+		"Ray",
+		"Hadwin",
+		"ItzSkyeYT",
+		"Mel B",
+		"N4TH4NOT"
 	],
 	"contact": {
 		"YouTube": "https://www.youtube.com/@SpacePotatoee"
 	},
-	"license": "LGPL-3.0-only",
+	"license": "GPL-3.0-only",
 	"icon": "assets/spb-revamped/icon.png",
 	"environment": "*",
 	"entrypoints": {
