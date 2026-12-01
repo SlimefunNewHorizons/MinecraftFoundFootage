@@ -149,7 +149,7 @@ In true form, it uses learned knowledge to:
 
 ## License
 
-MIT License
+GNU General Public License v3.0. See [LICENSE](LICENSE).
 
 ---
 
