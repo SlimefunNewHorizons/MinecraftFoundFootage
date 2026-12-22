@@ -21,6 +21,8 @@ base {
 repositories {
 	mavenCentral()
 
+	// JavaAI and JavaChatAI, which are not published anywhere else
+	maven { url = 'libs' }
 	mavenLocal()
 	//MixinSquared (to swap out Veil's Sodium mixin, which does not fit Sodium 0.5.11+)
 	maven {

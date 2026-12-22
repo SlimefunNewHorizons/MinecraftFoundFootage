@@ -1,0 +1,80 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javachatai",
+    "module": "java-chat-ai",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.12"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "java-chat-ai-1.0.0.jar",
+          "url": "java-chat-ai-1.0.0.jar",
+          "size": 21831,
+          "sha512": "4e5a5e23075ec6680b0bb45534f7b837eaa98610558db4f31e474d4b808cec06b99bc12f9fcda6319e22e200b8149a12612e736a0207bd2c3013d1e97f2648eb",
+          "sha256": "e31ccb2bdfcde10abd5dcee39220624d86f65ebbfa3cbce330cf201e45beb905",
+          "sha1": "ccfd141d73ba8913036ae719d5e5bb927eedae29",
+          "md5": "7dce887bcfcc35ecb0b07eb7255a4d7d"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "java-chat-ai-1.0.0.jar",
+          "url": "java-chat-ai-1.0.0.jar",
+          "size": 21831,
+          "sha512": "4e5a5e23075ec6680b0bb45534f7b837eaa98610558db4f31e474d4b808cec06b99bc12f9fcda6319e22e200b8149a12612e736a0207bd2c3013d1e97f2648eb",
+          "sha256": "e31ccb2bdfcde10abd5dcee39220624d86f65ebbfa3cbce330cf201e45beb905",
+          "sha1": "ccfd141d73ba8913036ae719d5e5bb927eedae29",
+          "md5": "7dce887bcfcc35ecb0b07eb7255a4d7d"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "java-chat-ai-1.0.0-sources.jar",
+          "url": "java-chat-ai-1.0.0-sources.jar",
+          "size": 10447,
+          "sha512": "108847a84aae728225cf58bd5a8cbfb50da6203d873939b730e9fa064d15a080b69d52c1aabe8e5e4f48d0ff63e61eeda542f09d0e6555d3e023cce00148d870",
+          "sha256": "f565683fcb646366ef49761a57144aecb69404b0826cb4d79871b623b663ab69",
+          "sha1": "bf2daeb15806a09c276aec49810b99ea5f7fe4aa",
+          "md5": "b5af9990d1d546d0b7644a007d8a9365"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.javaai",
+    "module": "javaai-core",
+    "version": "1.0.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.12"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "javaai-core-1.0.0.jar",
+          "url": "javaai-core-1.0.0.jar",
+          "size": 14722,
+          "sha512": "cdedaf84c34b1e701cd50378c697be1a49d0d31f03bcd4e20a3df19eb70a215b16a4e9aabb9fda821fe3a8382c648bcad25197dc527505f0c3a221e7fe371c98",
+          "sha256": "10073961c8dcd8bf8ee7d19ccf5b6a586ebdf8f9e00efae30682b82ed7291a3a",
+          "sha1": "82001c78624649b9ce4ef2f71c1c1f9366b83132",
+          "md5": "6a31b2791e42abcbc112e172dee9dd2a"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "1.9.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "javaai-core-1.0.0.jar",
+          "url": "javaai-core-1.0.0.jar",
+          "size": 14722,
+          "sha512": "cdedaf84c34b1e701cd50378c697be1a49d0d31f03bcd4e20a3df19eb70a215b16a4e9aabb9fda821fe3a8382c648bcad25197dc527505f0c3a221e7fe371c98",
+          "sha256": "10073961c8dcd8bf8ee7d19ccf5b6a586ebdf8f9e00efae30682b82ed7291a3a",
+          "sha1": "82001c78624649b9ce4ef2f71c1c1f9366b83132",
+          "md5": "6a31b2791e42abcbc112e172dee9dd2a"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "javaai-core-1.0.0-sources.jar",
+          "url": "javaai-core-1.0.0-sources.jar",
+          "size": 7176,
+          "sha512": "cfdeeb183a6bd969372417270d8f99ee258bb439efbc7ffaee786dbfc2f10e2604a1b940113821646140a33ee1db9e0d2d596a774df7c59d36a4fe289a000d70",
+          "sha256": "431bdc25a4b8e1797f241f73b338c71bd56acd1342f9c9cda1480c9b467148a5",
+          "sha1": "c7f58e408eaf490d6021935eed30f36ef6c5d564",
+          "md5": "3725a24602bd4df55cd72f1dced41c84"
+        }
+      ]
+    }
+  ]
+}
