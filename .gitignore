@@ -6,6 +6,7 @@ out/
 classes/
 graphify-out/
 tools/
+docs/
 .claude/
 
 # eclipse
