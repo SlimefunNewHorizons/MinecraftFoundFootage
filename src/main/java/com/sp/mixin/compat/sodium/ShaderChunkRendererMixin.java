@@ -2,9 +2,12 @@ package com.sp.mixin.compat.sodium;
 
 import com.sp.SPBRevampedClient;
 import com.sp.init.BackroomsLevels;
+import com.sp.render.ShadowMapRenderer;
+import foundry.veil.api.client.render.VeilRenderSystem;
 import me.jellysquid.mods.sodium.client.gl.shader.GlProgram;
 import me.jellysquid.mods.sodium.client.render.chunk.ShaderChunkRenderer;
 import me.jellysquid.mods.sodium.client.render.chunk.shader.ChunkShaderInterface;
+import me.jellysquid.mods.sodium.client.render.chunk.terrain.DefaultTerrainRenderPasses;
 import me.jellysquid.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
@@ -32,6 +35,12 @@ public class ShaderChunkRendererMixin {
         int poolrooms = GL20.glGetUniformLocation(program, "spb_Poolrooms");
         if (poolrooms >= 0) GL20.glUniform1i(poolrooms, world.getRegistryKey() == BackroomsLevels.POOLROOMS_WORLD_KEY ? 1 : 0);
 
+        int deferred = GL20.glGetUniformLocation(program, "spb_Deferred");
+        if (deferred >= 0) GL20.glUniform1i(deferred, VeilRenderSystem.renderer().getDeferredRenderer().isActive() ? 1 : 0);
+        int translucent = GL20.glGetUniformLocation(program, "spb_Translucent");
+        if (translucent >= 0) GL20.glUniform1i(translucent, pass == DefaultTerrainRenderPasses.TRANSLUCENT ? 1 : 0);
+        int shadow = GL20.glGetUniformLocation(program, "spb_Shadow");
+        if (shadow >= 0) GL20.glUniform1i(shadow, ShadowMapRenderer.isRenderingShadowMap() ? 1 : 0);
         int warp = GL20.glGetUniformLocation(program, "spb_WarpAngle");
         if (warp >= 0) GL20.glUniform1f(warp, SPBRevampedClient.shouldRenderCameraEffect() ? SPBRevampedClient.getWarpTimer(world) : 0);
 

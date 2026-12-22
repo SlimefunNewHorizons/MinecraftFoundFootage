@@ -21,6 +21,30 @@ public class SodiumGBufferTest {
         assertEquals(1, fsh.split("void main\\(\\)", -1).length - 1, "one main");
     }
 
+    // The compatibility buffer is painted last, over everything: terrain left in it hides every entity and all water in front
+    @Test
+    public void terrainStaysOutOfTheCompatibilityBuffer() {
+        String fsh = SodiumGBuffer.patch(SodiumGBuffer.FRAGMENT, FSH);
+        int sodium = fsh.lastIndexOf("spb_sodiumMain();");
+        int cleared = fsh.indexOf("if (spb_Deferred == 1) fragColor = vec4(0.0);");
+        assertTrue(cleared > sodium, "cleared after Sodium writes it, and only while the deferred renderer draws");
+    }
+
+    @Test
+    public void waterKeepsItsTransparency() {
+        String fsh = SodiumGBuffer.patch(SodiumGBuffer.FRAGMENT, FSH);
+        assertTrue(fsh.contains("spb_fragAlbedo = vec4(albedo.rgb, spb_Translucent == 1 ? albedo.a : 1.0);"));
+        assertTrue(fsh.contains("spb_Translucent == 1 ? 3 : int(spb_Material)"), "translucent blocks are material 3, as without Sodium");
+    }
+
+    // Without this the ceiling of Level 0 shades the whole level, and the shadows of the Poolrooms fall elsewhere
+    @Test
+    public void shadowMapIsDrawnAsWithoutSodium() {
+        String vsh = SodiumGBuffer.patch(SodiumGBuffer.VERTEX, VSH);
+        assertTrue(vsh.contains("gl_ClipDistance[0] = spb_Shadow == 1 ? 9.0 - _vert_position.y : 1.0;"), "no ceiling");
+        assertTrue(vsh.indexOf("gl_Position.xyz *= vec3(vec2(1.0 / factor), 0.2);") > vsh.indexOf("if (spb_Shadow == 1) {"), "same distortion as the shaders that read the map");
+    }
+
     @Test
     public void leavesOtherOrUnexpectedShadersAlone() {
         assertEquals(FSH, SodiumGBuffer.patch("sodium:other.fsh", FSH));

@@ -9,7 +9,8 @@
     "ShaderChunkRendererMixin",
     "ShaderLoaderMixin",
     "SodiumWorldRendererMixin",
-    "VeilDeferredRendererMixin"
+    "VeilDeferredRendererMixin",
+    "WorldRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
