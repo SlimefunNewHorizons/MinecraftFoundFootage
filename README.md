@@ -1,12 +1,6 @@
-<!-- credits:start -->
-> **Credits & license.** Port and maintenance by [JackStar6677-1](https://github.com/JackStar6677-1) and [DrakesCraft Labs](https://github.com/SlimefunNewHorizons). Original authors: [SpacePotatoee](https://github.com/SpacePotatoee) (upstream [SpacePotatoee/MinecraftFoundFootage](https://github.com/SpacePotatoee/MinecraftFoundFootage)), [SpacePotatoee](https://github.com/SpacePotatoee), [HerrChaos](https://github.com/HerrChaos), [Chagui68](https://github.com/Chagui68), [mporter012](https://github.com/mporter012), [ilgax](https://github.com/ilgax), [BillyHilde](https://github.com/BillyHilde), [ElFo2K](https://github.com/ElFo2K), [RayTheMaymay](https://github.com/RayTheMaymay), [HadwinOFE](https://github.com/HadwinOFE), [ItzSkyeYT](https://github.com/ItzSkyeYT), [N4TH4NOT](https://github.com/N4TH4NOT). Upstream license: **GNU General Public License v3.0** (see [LICENSE](LICENSE)). Details: [docs/UPSTREAM_ATTRIBUTION.md](docs/UPSTREAM_ATTRIBUTION.md) · Policy: [Rights & Attribution](https://github.com/SlimefunNewHorizons/.github/blob/main/RIGHTS_AND_ATTRIBUTION.md). Independent community project, not affiliated with or endorsed by the original authors or the official Slimefun team.
->
-> **Créditos y licencia.** Port y mantenimiento por [JackStar6677-1](https://github.com/JackStar6677-1) y [DrakesCraft Labs](https://github.com/SlimefunNewHorizons). Autores originales: [SpacePotatoee](https://github.com/SpacePotatoee) (upstream [SpacePotatoee/MinecraftFoundFootage](https://github.com/SpacePotatoee/MinecraftFoundFootage)), [SpacePotatoee](https://github.com/SpacePotatoee), [HerrChaos](https://github.com/HerrChaos), [Chagui68](https://github.com/Chagui68), [mporter012](https://github.com/mporter012), [ilgax](https://github.com/ilgax), [BillyHilde](https://github.com/BillyHilde), [ElFo2K](https://github.com/ElFo2K), [RayTheMaymay](https://github.com/RayTheMaymay), [HadwinOFE](https://github.com/HadwinOFE), [ItzSkyeYT](https://github.com/ItzSkyeYT), [N4TH4NOT](https://github.com/N4TH4NOT). Licencia original: **GNU General Public License v3.0**. Detalle en [docs/UPSTREAM_ATTRIBUTION.md](docs/UPSTREAM_ATTRIBUTION.md).
-<!-- credits:end -->
-
 # Minecraft Found Footage
 
-![Minecraft Found Footage](MinecraftFoundFootage.png)
+![Minecraft Found Footage](https://raw.githubusercontent.com/SlimefunNewHorizons/MinecraftFoundFootage/master/MinecraftFoundFootage.png)
 
 A found-footage **Backrooms horror mod** for Minecraft (Fabric 1.20.1). It is a fork of
 [SPBackrooms-Revamped](https://github.com/SpacePotatoee/SPBackrooms-Revamped) by SpacePotato. It adds a route through
@@ -234,16 +228,17 @@ resources.
 
 ## License
 
-GNU General Public License v3.0. See [LICENSE](LICENSE).
+GNU General Public License v3.0. See [LICENSE](https://github.com/SlimefunNewHorizons/MinecraftFoundFootage/blob/master/LICENSE).
 
 ---
 
 ## Credits
 
-- **Original mod (SPBackrooms-Revamped)** - [SpacePotatoee](https://github.com/SpacePotatoee), Herr Chaos
+- **Original mod (SPBackrooms-Revamped)** - [SpacePotatoee](https://github.com/SpacePotatoee), [Herr Chaos](https://github.com/HerrChaos)
+- **Port and maintenance** - [JackStar](https://github.com/JackStar6677-1), [DrakesCraft Labs](https://github.com/SlimefunNewHorizons)
 - **Russian translation** - MetaOne
 - **AI update, levels and integration** - [Chagui68](https://github.com/Chagui68)
-- **Contributors** - [Squidkiller](https://github.com/mporter012), [Billy_Hilde](https://github.com/BillyHilde), ElFo2K, Ilgaz, JackStar, [Ray](https://github.com/RayTheMaymay), Hadwin, Mel B, [N4TH4NOT](https://github.com/N4TH4NOT)
+- **Contributors** - [Squidkiller](https://github.com/mporter012), [Billy_Hilde](https://github.com/BillyHilde), [ElFo2K](https://github.com/ElFo2K), [Ilgaz](https://github.com/ilgax), [Ray](https://github.com/RayTheMaymay), [Hadwin](https://github.com/HadwinOFE), [ItzSkyeYT](https://github.com/ItzSkyeYT), Mel B, [N4TH4NOT](https://github.com/N4TH4NOT)
 - **AI libraries** - JavaAI, JavaChatAI
 - **Voice** - Simple Voice Chat API, OmniVoice, Vosk
 - **Animations** - GeckoLib
