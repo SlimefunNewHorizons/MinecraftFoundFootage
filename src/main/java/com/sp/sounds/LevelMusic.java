@@ -2,7 +2,10 @@ package com.sp.sounds;
 
 import com.sp.init.BackroomsLevels;
 import com.sp.init.ModSounds;
+import com.sp.world.fun.FunMusicCycle;
 import com.sp.world.generation.chunk_generator.Level94Layout;
+import com.sp.world.levels.custom.FunBackroomsLevel;
+import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.MovingSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
@@ -19,6 +22,8 @@ import net.minecraft.world.World;
  *     Only the version of the zone you are in is heard; walking towards the next zone fades it in, so the song
  *     keeps playing while it falls apart.</li>
  *     <li>Infinite field: a lonely loop.</li>
+ *     <li>FUN: the party and the chase, both running, one heard at a time: the party cuts out with a record
+ *     scratch when the partygoers start running, and comes back when they freeze.</li>
  * </ul>
  */
 public final class LevelMusic {
@@ -31,6 +36,10 @@ public final class LevelMusic {
 
     private static final LoopingMusic[] level94 = new LoopingMusic[4];
     private static LoopingMusic infiniteField;
+    private static final float FUN_VOLUME = 0.6F;
+    private static LoopingMusic funParty;
+    private static LoopingMusic funChase;
+    private static FunMusicCycle.Phase lastFunPhase = FunMusicCycle.Phase.HAPPY;
 
     private LevelMusic() {}
 
@@ -62,6 +71,28 @@ public final class LevelMusic {
         }
         if (world == BackroomsLevels.INFINITE_FIELD_WORLD_KEY) {
             infiniteField.fadeTo(INFINITE_FIELD_VOLUME);
+        }
+
+        if (world == BackroomsLevels.FUN_WORLD_KEY) {
+            if (funParty == null || !sounds.isPlaying(funParty)) {
+                if (funParty != null) sounds.stop(funParty);
+                if (funChase != null) sounds.stop(funChase);
+                funParty = new LoopingMusic(ModSounds.FUN_PARTY, BackroomsLevels.FUN_WORLD_KEY, FUN_VOLUME);
+                funChase = new LoopingMusic(ModSounds.FUN_CHASE, BackroomsLevels.FUN_WORLD_KEY, 0F);
+                sounds.play(funParty);
+                sounds.play(funChase);
+            }
+            FunMusicCycle cycle = ((FunBackroomsLevel) BackroomsLevels.FUN_BACKROOMS_LEVEL).clientCycle();
+            FunMusicCycle.Phase phase = cycle == null ? FunMusicCycle.Phase.HAPPY : cycle.phaseAt(client.world.getTime(), client.player.getBlockPos());
+            // A cut, not a fade: the party stops dead
+            funParty.cutTo(phase == FunMusicCycle.Phase.HAPPY ? FUN_VOLUME : 0F);
+            funChase.cutTo(phase == FunMusicCycle.Phase.CHASE ? FUN_VOLUME : 0F);
+            if (phase == FunMusicCycle.Phase.CHASE && lastFunPhase == FunMusicCycle.Phase.HAPPY) {
+                sounds.play(PositionedSoundInstance.master(ModSounds.FUN_SCRATCH, 1.0F));
+            }
+            lastFunPhase = phase;
+        } else {
+            lastFunPhase = FunMusicCycle.Phase.HAPPY;
         }
     }
 
@@ -105,6 +136,11 @@ public final class LevelMusic {
 
         void fadeTo(float volume) {
             this.target = volume;
+        }
+
+        void cutTo(float volume) {
+            this.target = volume;
+            this.volume = volume;
         }
 
         @Override

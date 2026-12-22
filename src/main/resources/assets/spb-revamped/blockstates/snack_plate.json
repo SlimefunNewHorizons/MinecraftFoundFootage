@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "has_snack=true": {
+      "model": "spb-revamped:block/snack_plate"
+    },
+    "has_snack=false": {
+      "model": "spb-revamped:block/snack_plate_empty"
+    }
+  }
+}

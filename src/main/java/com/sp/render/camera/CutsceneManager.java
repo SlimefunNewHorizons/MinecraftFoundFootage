@@ -40,6 +40,8 @@ public class CutsceneManager {
     private final int duration;
     private final int duration2;
     public BlackScreen blackScreen;
+    public final WakeUpAnimation wakeUp = new WakeUpAnimation();
+    public final CatchCutscene catchCutscene = new CatchCutscene();
     private Entity camera;
     private final Path cameraPathPos;
     private final Path cameraPathRotX;
@@ -83,6 +85,10 @@ public class CutsceneManager {
     public void tick(){
         if(client.player != null && client.world != null) {
             PlayerComponent playerComponent = InitializeComponents.PLAYER.get(client.player);
+            if (this.catchCutscene.tick(client, this) || this.wakeUp.tick(client, this)) {
+                this.blackScreen.tick();
+                return;
+            }
             if(playerComponent.isDoingCutscene() && client.world.getRegistryKey() == BackroomsLevels.LEVEL0_WORLD_KEY){
                 this.pause();
                 this.Fall();
@@ -147,8 +153,9 @@ public class CutsceneManager {
             float timer = (float) (System.currentTimeMillis() - this.startTime) / this.duration2;
 
             if(timer >= 1.0){
-                this.blackScreen.showBlackScreen(40, true, false);
+                //*Lying on the floor: get up instead of cutting to black
                 this.reset();
+                this.wakeUp.start(client);
             } else {
                 client.options.hudHidden = false;
                 camera.refreshPositionAndAngles(3, 21, 1.5, 5, (float) 83);

@@ -432,5 +432,35 @@
     "sounds": [
       { "name": "spb-revamped:music/infinite_field", "stream": true }
     ]
+  },
+  "music.fun_party": {
+    "sounds": [
+      { "name": "spb-revamped:music/fun_party", "stream": true }
+    ]
+  },
+  "music.fun_chase": {
+    "sounds": [
+      { "name": "spb-revamped:music/fun_chase", "stream": true }
+    ]
+  },
+  "fun.scratch": {
+    "sounds": [
+      "spb-revamped:fun/scratch"
+    ]
+  },
+  "fun.coin": {
+    "sounds": [
+      "spb-revamped:fun/coin"
+    ]
+  },
+  "fun.slide": {
+    "sounds": [
+      "spb-revamped:fun/slide"
+    ]
+  },
+  "fun.laugh": {
+    "sounds": [
+      "spb-revamped:fun/laugh"
+    ]
   }
 }

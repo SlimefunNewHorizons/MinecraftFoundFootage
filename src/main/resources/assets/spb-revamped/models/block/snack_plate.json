@@ -1,0 +1,70 @@
+{
+  "textures": {
+    "plate": "spb-revamped:block/snack_plate",
+    "cake": "spb-revamped:block/cupcake",
+    "particle": "spb-revamped:block/cupcake"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        1,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#plate"
+        },
+        "south": {
+          "texture": "#plate"
+        },
+        "east": {
+          "texture": "#plate"
+        },
+        "west": {
+          "texture": "#plate"
+        },
+        "up": {
+          "texture": "#plate"
+        },
+        "down": {
+          "texture": "#plate"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        1,
+        6
+      ],
+      "to": [
+        10,
+        5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cake"
+        },
+        "south": {
+          "texture": "#cake"
+        },
+        "east": {
+          "texture": "#cake"
+        },
+        "west": {
+          "texture": "#cake"
+        },
+        "up": {
+          "texture": "#cake"
+        }
+      }
+    }
+  ]
+}

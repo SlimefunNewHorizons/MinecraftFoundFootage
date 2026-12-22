@@ -5,6 +5,8 @@ build/
 out/
 classes/
 graphify-out/
+tools/
+.claude/
 
 # eclipse
 
@@ -43,3 +45,4 @@ replay_*.log
 
 # test and game logs
 logs/
+

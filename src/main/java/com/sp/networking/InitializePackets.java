@@ -1,6 +1,7 @@
 package com.sp.networking;
 
 import com.sp.SPBRevamped;
+import com.sp.SPBRevampedClient;
 import com.sp.networking.C2S.*;
 import com.sp.networking.S2C.*;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -15,6 +16,8 @@ public class InitializePackets {
 
     public static final Identifier SCREEN_SHAKE = new Identifier(SPBRevamped.MOD_ID, "scr_shake");
     public static final Identifier BLACK_SCREEN = new Identifier(SPBRevamped.MOD_ID, "blk_screen");
+    public static final Identifier WAKE_UP = new Identifier(SPBRevamped.MOD_ID, "wake_up");
+    public static final Identifier FUN_CATCH = new Identifier(SPBRevamped.MOD_ID, "fun_catch");
     public static final Identifier RELOAD_LIGHTS = new Identifier(SPBRevamped.MOD_ID, "rl_lights");
     public static final Identifier SOUND = new Identifier(SPBRevamped.MOD_ID, "snd");
     public static final Identifier LEVEL_TRANSITION_LIGHTSOUT = new Identifier(SPBRevamped.MOD_ID, "ltos");
@@ -30,6 +33,13 @@ public class InitializePackets {
     public static void registerS2CPackets() {
         ClientPlayNetworking.registerGlobalReceiver(SCREEN_SHAKE, InvokeScreenShakePacket::receive);
         ClientPlayNetworking.registerGlobalReceiver(BLACK_SCREEN, InvokeBlackScreenPacket::receive);
+        ClientPlayNetworking.registerGlobalReceiver(WAKE_UP, (client, handler, buf, sender) ->
+                client.execute(() -> SPBRevampedClient.getCutsceneManager().wakeUp.request()));
+        ClientPlayNetworking.registerGlobalReceiver(FUN_CATCH, (client, handler, buf, sender) -> {
+            int entityId = buf.readInt();
+            com.sp.world.fun.CatchPose pose = new com.sp.world.fun.CatchPose(com.sp.world.fun.CatchPose.Side.values()[buf.readByte()], buf.readBoolean());
+            client.execute(() -> SPBRevampedClient.getCutsceneManager().catchCutscene.play(client, entityId, pose));
+        });
         ClientPlayNetworking.registerGlobalReceiver(RELOAD_LIGHTS, ReloadLightsPacket::receive);
         ClientPlayNetworking.registerGlobalReceiver(SOUND, SoundPacket::receive);
         ClientPlayNetworking.registerGlobalReceiver(LEVEL_TRANSITION_LIGHTSOUT, LevelTransitionLightsOut::receive);

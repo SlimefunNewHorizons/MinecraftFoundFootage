@@ -1,11 +1,13 @@
 package com.sp.world.level94;
 
 import com.sp.SPBRevamped;
+import com.sp.cca_stuff.InitializeComponents;
 import com.sp.block.custom.StopSignBlock;
 import com.sp.entity.custom.NeighborEntity;
 import com.sp.init.BackroomsLevels;
 import com.sp.init.ModBlocks;
 import com.sp.init.ModEntities;
+import com.sp.util.ServerLang;
 import com.sp.util.TickScheduler;
 import com.sp.world.generation.chunk_generator.Level94Layout;
 import com.sp.world.generation.chunk_generator.Level94Layout.Facing;
@@ -125,9 +127,11 @@ public final class Level94Director {
         player.sendMessage(Text.translatable(key, player.getName().getString()).formatted(Formatting.GRAY, Formatting.ITALIC), true);
     }
 
+    // In the language the server owner chose with /skinwalkerlang, or each player's own with "auto"
     private static void neighborSays(ServerPlayerEntity player, String key) {
-        player.sendMessage(Text.literal("<").append(Text.translatable("entity.spb-revamped.neighbor")).append("> ")
-                .append(Text.translatable(key, player.getName().getString())).formatted(Formatting.GRAY));
+        String language = InitializeComponents.EVENTS.get(player.getServer().getOverworld()).getServerLang();
+        player.sendMessage(Text.literal("<").append(ServerLang.text(language, "entity.spb-revamped.neighbor")).append("> ")
+                .append(ServerLang.text(language, key, player.getName().getString())).formatted(Formatting.GRAY));
     }
 
     // ------------------------------------------------------------------------------------------------

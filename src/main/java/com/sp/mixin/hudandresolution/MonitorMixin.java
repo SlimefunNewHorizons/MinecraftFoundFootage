@@ -19,7 +19,7 @@ public class MonitorMixin {
     @Shadow @Final private List<VideoMode> videoModes;
     @Unique private static Integer maxRefreshRate = null;
 
-    @Inject(method = "populateVideoModes", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwGetMonitorPos(J[I[I)V"))
+    @Inject(method = "populateVideoModes", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwGetMonitorPos(J[I[I)V", remap = false))
     private void get43AspectRatios(CallbackInfo ci){
         //Find the highest refresh rate
         for(VideoMode videoMode : this.videoModes){

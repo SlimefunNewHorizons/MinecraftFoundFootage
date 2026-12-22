@@ -4,6 +4,7 @@ import com.sp.SPBRevamped;
 import com.sp.item.custom.Backshroom;
 import com.sp.item.custom.CameraItem;
 import com.sp.item.custom.CannedFood;
+import com.sp.item.custom.WalkieTalkieItem;
 import net.fabricmc.fabric.api.item.v1.FabricItemSettings;
 import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
@@ -20,6 +21,12 @@ public class ModItems {
 
     public static final Item CAMERA = registerItem("camera",
             new CameraItem(new FabricItemSettings().maxCount(1)));
+
+    public static final Item WALKIE_TALKIE = registerItem("walkie_talkie",
+            new WalkieTalkieItem(new FabricItemSettings().maxCount(1)));
+
+    // Only drawn by FunCoinEntity: coins are counted, never carried
+    public static final Item FUN_COIN = registerItem("fun_coin", new Item(new FabricItemSettings()));
 
     private static Item registerItem(String name, Item item){
         return Registry.register(Registries.ITEM, new Identifier(SPBRevamped.MOD_ID, name), item);

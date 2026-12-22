@@ -46,6 +46,9 @@
 		],
 		"voicechat": [
 			"com.sp.sounds.voicechat.BackroomsVoicechatPlugin"
+		],
+		"mixinsquared": [
+			"com.sp.compat.sodium.VeilSodiumCanceller"
 		]
 	},
 	"custom": {
@@ -64,7 +67,8 @@
 		}
 	},
 	"mixins": [
-		"spb-revamped.mixins.json"
+		"spb-revamped.mixins.json",
+		"spb-revamped.sodium.mixins.json"
 	],
 	"accessWidener": "spb-revamped.accesswidener",
 	"depends": {
@@ -77,12 +81,13 @@
 		"geckolib": ">=4.4.9"
 	},
 	"suggests": {
-		"mod-menu": "*"
+		"mod-menu": "*",
+		"sodium": "*",
+		"iris": "*"
 	},
 	"breaks": {
-		"sodium": "*",
+		"sodium": ["<0.5.11", ">0.5.99"],
 		"create": "*",
-		"iris": "*",
 		"optifine": "*",
 		"lithium": "*",
 		"phosphor": "*",

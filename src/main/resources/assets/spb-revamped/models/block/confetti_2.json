@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/carpet",
+  "textures": {
+    "wool": "spb-revamped:block/confetti_2",
+    "particle": "spb-revamped:block/confetti_2"
+  }
+}

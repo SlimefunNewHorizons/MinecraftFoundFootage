@@ -157,6 +157,13 @@ public class SkinwalkerCommand {
             "§aSkin Walker language set to: §e" + langName
         ), true);
 
+        // The server owner's choice is also the language the Neighbor talks in, for everyone
+        if (source.getServer().isHost(player.getGameProfile()) || source.hasPermissionLevel(4)) {
+            InitializeComponents.EVENTS.get(source.getServer().getOverworld()).setServerLang(lang);
+            source.sendFeedback(() -> Text.literal("§aThe Neighbor now talks to everyone in: §e"
+                    + (lang.equals("auto") ? "each player's game language" : langName)), true);
+        }
+
         return 1;
     }
 

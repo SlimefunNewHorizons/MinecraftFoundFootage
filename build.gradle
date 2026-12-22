@@ -22,6 +22,13 @@ repositories {
 	mavenCentral()
 
 	mavenLocal()
+	//MixinSquared (to swap out Veil's Sodium mixin, which does not fit Sodium 0.5.11+)
+	maven {
+		url = 'https://maven.bawnorton.com/releases'
+		content {
+			includeGroup 'com.github.bawnorton.mixinsquared'
+		}
+	}
 	//Veil
 	maven {
 		name = 'BlameJared Maven (CrT / Bookshelf)'
@@ -82,6 +89,10 @@ dependencies {
 	// Fabric API. This is technically optional, but you probably want it anyway.
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
+	// Some dependencies carry @CheckEnv(Env.CLIENT); without this jar javac warns "unknown enum constant Env.CLIENT"
+	compileOnly "com.demonwav.mcdev:annotations:1.0"
+	testCompileOnly "com.demonwav.mcdev:annotations:1.0"
+
 	//Veil
 	modImplementation("foundry.veil:Veil-fabric-${project.minecraft_version}:${project.veil_version}") {
 		transitive = false
@@ -110,6 +121,11 @@ dependencies {
 	modImplementation("software.bernie.geckolib:geckolib-fabric-${minecraft_version}:${geckolib_version}")
 	implementation("com.eliotlash.mclib:mclib:20")
 
+	//Sodium & Iris: optional, only compiled against (the mod adapts to them when present)
+	modCompileOnly "maven.modrinth:sodium:mc1.20.1-0.5.13-fabric"
+	modCompileOnly "maven.modrinth:iris:1.7.6+1.20.1"
+	include(implementation("com.github.bawnorton.mixinsquared:mixinsquared-fabric:0.2.0"))
+
 	//Simple Voice Chat
 	implementation "de.maxhenkel.voicechat:voicechat-api:2.5.0"
 	modImplementation "maven.modrinth:simple-voice-chat:fabric-${voicechat_version}"
@@ -117,10 +133,6 @@ dependencies {
 	//JavaAI - Player input learning
 	implementation "com.javaai:javaai-core:1.0.0"
 	include "com.javaai:javaai-core:1.0.0"
-
-	//VoiceJavaAI - Robotic voice synthesis
-	implementation "com.voicejavaai:voice-java-ai:1.0.0"
-	include "com.voicejavaai:voice-java-ai:1.0.0"
 
 	//JavaChatAI - Conversational AI agent
 	implementation "com.javachatai:java-chat-ai:1.0.0"
@@ -149,6 +161,14 @@ task runIntegrityCheck(type: JavaExec) {
 	dependsOn compileTestJava
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.sp.ModTestRunner'
+}
+
+// Writes tools/model_viewer/models.js, the geometry of every entity model for the model viewer page
+task exportModels(type: JavaExec) {
+	dependsOn compileTestJava
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.sp.tools.ModelViewerExport'
+	args 'tools/model_viewer/models.js'
 }
 
 test {

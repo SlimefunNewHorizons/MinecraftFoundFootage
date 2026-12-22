@@ -6,11 +6,13 @@ import com.sp.block.client.renderer.TinyFluorescentLightBlockEntityRenderer;
 import com.sp.cca_stuff.InitializeComponents;
 import com.sp.cca_stuff.PlayerComponent;
 import com.sp.cca_stuff.WorldEvents;
+import com.sp.compat.RendererCompat;
 import com.sp.compat.modmenu.ConfigDefinitions;
 import com.sp.compat.modmenu.ConfigStuff;
 import com.sp.entity.client.model.SmilerModel;
 import com.sp.entity.client.model.NeighborModel;
 import com.sp.entity.client.model.PaperPoliceModel;
+import com.sp.entity.client.renderer.FunCoinRenderer;
 import com.sp.entity.client.renderer.SkinWalkerRenderer;
 import com.sp.entity.client.renderer.SmilerRenderer;
 import com.sp.entity.client.renderer.NeighborRenderer;
@@ -101,6 +103,7 @@ public class SPBRevampedClient implements ClientModInitializer {
     private final FlashlightRenderer flashlightRenderer = new FlashlightRenderer();
 
     private static final Identifier VHS_POST = new Identifier(SPBRevamped.MOD_ID, "vhs");
+    private static final Identifier VHS_LITE = new Identifier(SPBRevamped.MOD_ID, "vhs_lite");
 
     private static final Identifier SSAO = new Identifier(SPBRevamped.MOD_ID, "vhs/ssao");
     private static final Identifier EVERYTHING_SHADER = new Identifier(SPBRevamped.MOD_ID, "vhs/everything");
@@ -126,9 +129,12 @@ public class SPBRevampedClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        RendererCompat.registerVeilDeferredPack();
         HudRenderCallback.EVENT.register(new TitleText());
         HudRenderCallback.EVENT.register(new StaminaBar());
         HudRenderCallback.EVENT.register(CameraView.HUD);
+        HudRenderCallback.EVENT.register(new com.sp.render.hud.FunCoinHud());
+        HudRenderCallback.EVENT.register(new com.sp.render.hud.SlideTitleHud());
 
         InitializePackets.registerS2CPackets();
 
@@ -139,6 +145,8 @@ public class SPBRevampedClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.POOLROOMS_SKY_BLOCK, RenderLayers.getPoolroomsSky());
 
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.BOTTOM_TRIM, RenderLayer.getCutout());
+        BlockRenderLayerMap.INSTANCE.putBlocks(RenderLayer.getCutout(), ModBlocks.CONFETTI, ModBlocks.BALLOON_RED, ModBlocks.BALLOON_BLUE,
+                ModBlocks.BALLOON_YELLOW, ModBlocks.GARLAND, ModBlocks.PARTY_DOOR, ModBlocks.SNACK_PLATE);
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.WALL_TEXT_1, RenderLayer.getCutout());
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.WALL_TEXT_2, RenderLayer.getCutout());
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.WALL_TEXT_3, RenderLayer.getCutout());
@@ -170,10 +178,14 @@ public class SPBRevampedClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.SMILER_ENTITY, SmilerRenderer::new);
         EntityRendererRegistry.register(ModEntities.PAPER_POLICE_ENTITY, PaperPoliceRenderer::new);
         EntityRendererRegistry.register(ModEntities.NEIGHBOR_ENTITY, NeighborRenderer::new);
+        EntityRendererRegistry.register(ModEntities.FUN_COIN, FunCoinRenderer::new);
+        EntityRendererRegistry.register(ModEntities.PARTYGOER, com.sp.entity.client.renderer.PartygoerRenderer::new);
+        EntityRendererRegistry.register(ModEntities.SLIDE_SEAT, net.minecraft.client.render.entity.EmptyEntityRenderer::new);
 
         EntityModelLayerRegistry.registerModelLayer(ModModelLayers.SMILER, SmilerModel::getTexturedModelData);
         EntityModelLayerRegistry.registerModelLayer(ModModelLayers.PAPER_POLICE, PaperPoliceModel::getTexturedModelData);
         EntityModelLayerRegistry.registerModelLayer(ModModelLayers.NEIGHBOR, NeighborModel::getTexturedModelData);
+        EntityModelLayerRegistry.registerModelLayer(ModModelLayers.PARTYGOER, com.sp.entity.client.model.PartygoerModel::getTexturedModelData);
 
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override
@@ -297,14 +309,15 @@ public class SPBRevampedClient implements ClientModInitializer {
                 flashlightRenderer.renderFlashlightForEveryPlayer(partialTicks);
 
 
-                PostPipeline Pipeline = postProcessingManager.getPipeline(VHS_POST);
-                if (Pipeline != null) {
-                    if (shouldRenderCameraEffect()) {
-                        if(!postProcessingManager.isActive(VHS_POST)) {
-                            postProcessingManager.add(VHS_POST);
-                        }
-                    } else if (postProcessingManager.isActive(VHS_POST)) {
-                        postProcessingManager.remove(VHS_POST);
+                // With a shader pack chosen in Iris the pack does the lighting, and only the camcorder look stays on top
+                boolean shaderPack = RendererCompat.shaderPackInUse();
+                for (Identifier id : List.of(VHS_POST, VHS_LITE)) {
+                    if (postProcessingManager.getPipeline(id) == null) continue;
+                    boolean wanted = shouldRenderCameraEffect() && id.equals(shaderPack ? VHS_LITE : VHS_POST);
+                    if (wanted && !postProcessingManager.isActive(id)) {
+                        postProcessingManager.add(id);
+                    } else if (!wanted && postProcessingManager.isActive(id)) {
+                        postProcessingManager.remove(id);
                     }
                 }
 
@@ -364,7 +377,7 @@ public class SPBRevampedClient implements ClientModInitializer {
             if (player != null && client.world != null) {
                 PlayerComponent playerComponent = InitializeComponents.PLAYER.get(player);
 
-                if (VHS_POST.equals(name)) {
+                if (VHS_POST.equals(name) || VHS_LITE.equals(name)) {
                     ShaderProgram shaderProgram = context.getShader(POST_VHS);
                     if (shaderProgram != null) {
                         shaderProgram.setInt("CameraOn", CameraView.isViewActive() ? 1 : 0);

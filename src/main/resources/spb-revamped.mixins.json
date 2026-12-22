@@ -20,6 +20,7 @@
     "rain.ServerWorldNoHorseTrapMixin",
     "respawnsystem.PlayerManagerMixin",
     "skinstolen.ServerPlayerEntityMixin",
+    "skinstolen.ServerPlayNetworkHandlerMixin",
     "soundphysicsremasteredcompat.AllowedSoundsConfigMixin",
     "soundphysicsremasteredcompat.SFRReflectivityMixin",
     "soundphysicsremasteredcompat.SoundTypesMixin",

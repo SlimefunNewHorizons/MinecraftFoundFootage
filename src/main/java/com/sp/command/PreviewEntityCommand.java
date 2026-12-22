@@ -32,7 +32,8 @@ public class PreviewEntityCommand {
             "smiler", ModEntities.SMILER_ENTITY,
             "walker", ModEntities.WALKER_ENTITY,
             "paper_police", ModEntities.PAPER_POLICE_ENTITY,
-            "neighbor", ModEntities.NEIGHBOR_ENTITY
+            "neighbor", ModEntities.NEIGHBOR_ENTITY,
+            "partygoer", ModEntities.PARTYGOER
     );
 
     public static void register(CommandDispatcher<ServerCommandSource> serverCommandSourceCommandDispatcher, CommandRegistryAccess commandRegistryAccess, CommandManager.RegistrationEnvironment registrationEnvironment) {

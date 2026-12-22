@@ -1,7 +1,10 @@
 package com.sp.init;
 
 import com.sp.SPBRevamped;
+import com.sp.entity.custom.FunCoinEntity;
 import com.sp.entity.custom.NeighborEntity;
+import com.sp.entity.custom.PartygoerEntity;
+import com.sp.entity.custom.SlideSeatEntity;
 import com.sp.entity.custom.PaperPoliceEntity;
 import com.sp.entity.custom.SkinWalkerEntity;
 import com.sp.entity.custom.SmilerEntity;
@@ -31,6 +34,19 @@ public class ModEntities {
     public static final EntityType<PaperPoliceEntity> PAPER_POLICE_ENTITY = Registry.register(Registries.ENTITY_TYPE,
             new Identifier(SPBRevamped.MOD_ID, "paper_police"),
             FabricEntityTypeBuilder.create(SpawnGroup.MONSTER, PaperPoliceEntity::new).dimensions(EntityDimensions.fixed(0.7f, 1.8f)).build());
+
+    public static final EntityType<PartygoerEntity> PARTYGOER = Registry.register(Registries.ENTITY_TYPE,
+            new Identifier(SPBRevamped.MOD_ID, "partygoer"),
+            FabricEntityTypeBuilder.create(SpawnGroup.MISC, PartygoerEntity::new).dimensions(EntityDimensions.fixed(0.6f, 1.9f)).trackRangeBlocks(96).build());
+
+    public static final EntityType<SlideSeatEntity> SLIDE_SEAT = Registry.register(Registries.ENTITY_TYPE,
+            new Identifier(SPBRevamped.MOD_ID, "slide_seat"),
+            FabricEntityTypeBuilder.create(SpawnGroup.MISC, SlideSeatEntity::new).dimensions(EntityDimensions.fixed(0.5f, 0.5f))
+                    .trackRangeBlocks(64).trackedUpdateRate(1).forceTrackedVelocityUpdates(true).build());
+
+    public static final EntityType<FunCoinEntity> FUN_COIN = Registry.register(Registries.ENTITY_TYPE,
+            new Identifier(SPBRevamped.MOD_ID, "fun_coin"),
+            FabricEntityTypeBuilder.create(SpawnGroup.MISC, FunCoinEntity::new).dimensions(EntityDimensions.fixed(0.5f, 0.5f)).trackRangeBlocks(64).build());
 
     public static final EntityType<NeighborEntity> NEIGHBOR_ENTITY = Registry.register(Registries.ENTITY_TYPE,
             new Identifier(SPBRevamped.MOD_ID, "neighbor"),

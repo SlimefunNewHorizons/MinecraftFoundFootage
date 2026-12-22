@@ -80,6 +80,13 @@ public class ModSounds {
             registerSoundEvent("music.level94_zone4")
     };
     public static final SoundEvent INFINITE_FIELD_MUSIC = registerSoundEvent("music.infinite_field");
+    // Level FUN: the party, the chase when it cuts out, and its effects
+    public static final SoundEvent FUN_PARTY = registerSoundEvent("music.fun_party");
+    public static final SoundEvent FUN_CHASE = registerSoundEvent("music.fun_chase");
+    public static final SoundEvent FUN_SCRATCH = registerSoundEvent("fun.scratch");
+    public static final SoundEvent FUN_COIN = registerSoundEvent("fun.coin");
+    public static final SoundEvent FUN_SLIDE = registerSoundEvent("fun.slide");
+    public static final SoundEvent FUN_LAUGH = registerSoundEvent("fun.laugh");
 
     // The camcorder turning on and off.
     public static final SoundEvent CAMERA_ON = registerSoundEvent("zoomin");

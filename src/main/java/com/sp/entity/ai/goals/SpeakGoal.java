@@ -6,18 +6,20 @@ import com.sp.entity.custom.SkinWalkerEntity;
 import com.sp.entity.voice.*;
 import com.sp.sounds.voicechat.BackroomsVoicechatPlugin;
 import com.sp.sounds.voicechat.BackroomsVoicechatPlugin.HeardInput;
-import com.voicejavaai.core.RoboticVoice;
-import com.voicejavaai.voice.VoiceConfig;
+import de.maxhenkel.voicechat.api.ServerPlayer;
+import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
 import de.maxhenkel.voicechat.api.audiochannel.AudioPlayer;
 import de.maxhenkel.voicechat.api.audiochannel.EntityAudioChannel;
+import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 
-import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -25,27 +27,26 @@ import java.util.concurrent.CompletableFuture;
 public class SpeakGoal extends Goal {
     /** How far away (in blocks) the SkinWalker can hear players talking or chatting. */
     private static final double HEARING_RANGE = 48.0;
-    /** Simple Voice Chat plays 48 kHz mono audio. */
-    private static final int VOICECHAT_SAMPLE_RATE = 48000;
+    /** How often what the SkinWalker says also goes out through the walkie-talkies. */
+    private static final float RADIO_CHANCE = 0.35f;
 
     private final Random random = Random.create();
     private final SkinWalkerEntity entity;
     private final SkinWalkerComponent component;
-    private final RoboticVoice roboticVoice;
-    private final VoiceConfig voiceConfig;
+    /** Every SkinWalker has its own robotic voice pitch. */
+    private final double voicePitch;
     private int actCooldown;
     private int inputCheckCooldown = 0;
     public EntityAudioChannel audioChannel;
     public AudioPlayer audioPlayer;
+    private final List<AudioPlayer> radioPlayers = new ArrayList<>();
     //*An answer is being generated in the cloned voice: don't claim the next input until it is queued
     private volatile boolean cloning;
 
     public SpeakGoal(SkinWalkerEntity entity) {
         this.entity = entity;
         this.component = InitializeComponents.SKIN_WALKER.get(entity);
-        this.roboticVoice = RoboticVoice.getInstance();
-        this.voiceConfig = VoiceConfig.robotic();
-        this.voiceConfig.setBasePitch(100 + Math.random() * 40);
+        this.voicePitch = 100 + Math.random() * 40;
     }
 
     @Override
@@ -181,27 +182,10 @@ public class SpeakGoal extends Goal {
     }
 
     /**
-     * Speaks the text with the robotic voice and converts it to the format Simple Voice Chat plays.
+     * Speaks the text with the robotic voice, as 48 kHz audio for Simple Voice Chat.
      */
     private short[] synthesize(String text) {
-        short[] audio = this.roboticVoice.speak(toSpeakableText(text), this.voiceConfig);
-        if (audio == null || audio.length == 0) {
-            return new short[0];
-        }
-        // The synthesizer works at 22.05 kHz; played as 48 kHz it would sound twice as fast and high pitched.
-        return resample(audio, this.voiceConfig.getSampleRate(), VOICECHAT_SAMPLE_RATE);
-    }
-
-    /**
-     * The phoneme mapper only knows the letters a-z and drops everything else, so "más" would become "ms".
-     * Accents are stripped instead and special letters spelled out.
-     */
-    private static String toSpeakableText(String text) {
-        String lower = text.toLowerCase()
-                .replace("ß", "ss")
-                .replace("œ", "oe")
-                .replace("æ", "ae");
-        return Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return FormantVoice.speak(text, this.voicePitch);
     }
 
     public static short[] resample(short[] input, int fromRate, int toRate) {
@@ -332,5 +316,27 @@ public class SpeakGoal extends Goal {
 
         this.audioPlayer = api.createAudioPlayer(this.audioChannel, api.createEncoder(), data);
         this.audioPlayer.startPlaying();
+
+        playOverRadio(api, data);
+    }
+
+    /**
+     * Now and then the SkinWalker also speaks through the walkie-talkies of the players far away, with the voice of
+     * the friend they think is still with them.
+     */
+    private void playOverRadio(VoicechatServerApi api, short[] data) {
+        this.radioPlayers.forEach(AudioPlayer::stopPlaying);
+        this.radioPlayers.clear();
+        if (random.nextFloat() > RADIO_CHANCE) return;
+
+        for (ServerPlayer listener : BackroomsVoicechatPlugin.radioListeners(api, this.entity, this.entity.getPos())) {
+            VoicechatConnection connection = api.getConnectionOf(listener);
+            if (connection == null) continue;
+            StaticAudioChannel channel = api.createStaticAudioChannel(UUID.randomUUID(), listener.getServerLevel(), connection);
+            if (channel == null) continue;
+            AudioPlayer player = api.createAudioPlayer(channel, api.createEncoder(), data);
+            player.startPlaying();
+            this.radioPlayers.add(player);
+        }
     }
 }

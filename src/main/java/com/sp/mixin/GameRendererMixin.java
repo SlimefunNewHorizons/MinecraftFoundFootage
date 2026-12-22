@@ -6,6 +6,9 @@ import com.sp.compat.modmenu.ConfigStuff;
 import com.sp.render.ShadowMapRenderer;
 import com.sp.render.camera.CameraRoll;
 import com.sp.render.camera.CutsceneManager;
+import com.sp.entity.custom.SlideSeatEntity;
+import com.sp.render.hud.SlideTitleHud;
+import com.sp.world.fun.SlideCamera;
 import com.sp.util.MathStuff;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import net.minecraft.client.MinecraftClient;
@@ -72,6 +75,27 @@ public abstract class GameRendererMixin {
                     matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(cutsceneManager.cameraRotZ));
                 }
             }
+        }
+        // Down a FUN slide: bank into the curves, small bumps when fast, and turn to the window at every stop.
+        // Apart from the camera effects above, so it works even with them turned off
+        PlayerEntity player = this.client.player;
+        if (player != null && !SPBRevampedClient.getCutsceneManager().isPlaying && player.getVehicle() instanceof SlideSeatEntity seat) {
+            SlideCamera.View view = SlideTitleHud.view(seat, tickDelta);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(view.roll()));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(view.bump()));
+            if (view.lookWeight() > 0) {
+                player.setYaw(MathHelper.lerpAngleDegrees(view.lookWeight(), player.getYaw(), view.lookYaw()));
+                player.setPitch(MathHelper.lerp(view.lookWeight(), player.getPitch(), view.lookPitch()));
+            }
+        }
+    }
+
+    // Down a FUN slide the view widens with the speed
+    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
+    private void slideFov(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
+        PlayerEntity player = this.client.player;
+        if (player != null && player.getVehicle() instanceof SlideSeatEntity seat) {
+            cir.setReturnValue(cir.getReturnValue() * (1 + seat.fovBoost(tickDelta)));
         }
     }
 

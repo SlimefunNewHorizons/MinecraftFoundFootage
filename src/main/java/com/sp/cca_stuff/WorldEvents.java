@@ -8,6 +8,7 @@ import com.sp.init.ModSounds;
 import com.sp.sounds.voicechat.BackroomsVoicechatPlugin;
 import com.sp.world.events.AbstractEvent;
 import com.sp.world.levels.BackroomsLevel;
+import com.sp.world.levels.RouteChain;
 import com.sp.world.levels.BackroomsLevelWithLights;
 import com.sp.world.levels.custom.Level0BackroomsLevel;
 import dev.onyxstudios.cca.api.v3.component.sync.AutoSyncedComponent;
@@ -70,6 +71,25 @@ public class WorldEvents implements AutoSyncedComponent, ServerTickingComponent 
         InitializeComponents.EVENTS.sync(this.world);
     }
 
+    // The language the server owner picked with /skinwalkerlang, kept in the overworld's component. "auto" lets each
+    // player read the lines in their own game language.
+    private String serverLang = "auto";
+    // The route every player shares (see BackroomsRoute), only used in the overworld's component
+    private RouteChain routeChain = new RouteChain();
+
+    public RouteChain getRouteChain() {
+        return this.routeChain;
+    }
+
+    public String getServerLang() {
+        return this.serverLang;
+    }
+
+    public void setServerLang(String serverLang) {
+        this.serverLang = serverLang;
+        this.sync();
+    }
+
     @Override
     public void readFromNbt(NbtCompound tag) {
         for (BackroomsLevel level: BackroomsLevels.BACKROOMS_LEVELS) {
@@ -84,6 +104,8 @@ public class WorldEvents implements AutoSyncedComponent, ServerTickingComponent 
             this.activeSkinwalkerTarget = null;
         }
         this.done = tag.getBoolean("skinwalkerDone");
+        this.serverLang = tag.contains("serverLang") ? tag.getString("serverLang") : "auto";
+        this.routeChain = RouteChain.readFromNbt(tag);
     }
 
     @Override
@@ -98,6 +120,8 @@ public class WorldEvents implements AutoSyncedComponent, ServerTickingComponent 
             tag.putUuid("activeSkinwalkerTarget", this.activeSkinwalkerTarget);
         }
         tag.putBoolean("skinwalkerDone", this.done);
+        tag.putString("serverLang", this.serverLang);
+        this.routeChain.writeToNbt(tag);
     }
 
     @Override
@@ -332,10 +356,10 @@ public class WorldEvents implements AutoSyncedComponent, ServerTickingComponent 
     private void shouldSync() {
         boolean sync = false;
 
+        //*Only this world's levels: asking another level would clear its flag without syncing its world
         for (BackroomsLevel backroomsLevel : BackroomsLevels.BACKROOMS_LEVELS) {
-            if (backroomsLevel.shouldSync()) {
+            if (backroomsLevel.getWorldKey() == this.world.getRegistryKey() && backroomsLevel.shouldSync()) {
                 sync = true;
-                break;
             }
         }
 

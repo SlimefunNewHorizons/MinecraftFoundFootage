@@ -22,7 +22,7 @@ public abstract class ChatScreenMixin extends Screen{
     private void noOneCanHearYouScream(ClientPlayNetworkHandler instance, String content){
         PlayerComponent component = InitializeComponents.PLAYER.get(this.client.player);
 
-        if(!component.hasBeenCaptured()){
+        if(!component.hasBeenCaptured() && !component.isFunDead()){
             // The SkinWalker hears chat on the server (ServerMessageEvents in SPBRevamped), so it also works on dedicated servers.
             instance.sendChatMessage(content);
         } else {
@@ -34,7 +34,11 @@ public abstract class ChatScreenMixin extends Screen{
     private void noOneCanHearYouScream2(ClientPlayNetworkHandler instance, String content){
         PlayerComponent component2 = InitializeComponents.PLAYER.get(this.client.player);
 
-        if(!component2.hasBeenCaptured() || content.contains("release")){
+        String command = content.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
+        boolean message = java.util.Set.of("msg", "tell", "w", "teammsg", "tm", "me", "say").contains(command);
+        if (component2.isFunDead() && message && !this.client.player.hasPermissionLevel(2)) {
+            this.client.player.sendMessage(net.minecraft.text.Text.translatable("spb-revamped.fun.dead.chat").formatted(net.minecraft.util.Formatting.DARK_RED), true);
+        } else if(!component2.hasBeenCaptured() || content.contains("release")){
             instance.sendChatCommand(content);
         } else {
             SkinWalkerCapturedFlavorText.triedToChat = true;

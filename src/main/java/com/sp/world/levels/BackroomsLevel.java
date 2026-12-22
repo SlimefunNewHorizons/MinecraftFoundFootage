@@ -2,7 +2,9 @@ package com.sp.world.levels;
 
 import com.mojang.serialization.Codec;
 import com.sp.SPBRevamped;
+import com.sp.cca_stuff.InitializeComponents;
 import com.sp.cca_stuff.PlayerComponent;
+import com.sp.cca_stuff.WorldEvents;
 import com.sp.init.BackroomsLevels;
 import com.sp.world.events.AbstractEvent;
 import com.sp.world.events.EmptyEvent;
@@ -81,6 +83,23 @@ public abstract class BackroomsLevel {
     }
 
     /**
+     * Levels where a level change leaves the player lying on the floor, so they get up when they arrive. Level 0
+     * does it at the end of its own cutscene; Level 94 and FUN you reach standing.
+     */
+    public static final Set<String> WAKE_UP_LEVEL_IDS = Set.of("level1", "level2", "poolrooms", "inf_grass", "level324");
+
+    public boolean wakesUpOnArrival() {
+        return WAKE_UP_LEVEL_IDS.contains(this.levelId);
+    }
+
+    /**
+     * The middle of what the FUN slides show of this level: around one of its exits where it has a fixed one.
+     */
+    public BlockPos vistaAnchor(long seed) {
+        return BlockPos.ofFloored(this.spawnPos);
+    }
+
+    /**
      * Returns a safe spawn position slightly above the default spawn to avoid
      * immediate damage (suffocation, collision) after a level transition.
      */
@@ -149,13 +168,14 @@ public abstract class BackroomsLevel {
      */
     public List<LevelTransition> checkForTransition(PlayerComponent playerComponent, World world) {
         List<LevelTransition> possibleTransitions = new ArrayList<>();
-        BackroomsLevel next = BackroomsRoute.next(this, playerComponent.getRouteSeed());
         this.transitions.forEach((key, value) -> {
             List<LevelTransition> foundTransitions = value.predicate(world, playerComponent, this);
             if (foundTransitions.isEmpty()) {
                 return;
             }
             LevelTransition found = foundTransitions.get(0);
+            //*Only once an exit is really taken, so the first player through it is the one who records where it leads
+            BackroomsLevel next = routeNext(playerComponent, world);
             if (next != null) {
                 possibleTransitions.add(reroute(found, next, playerComponent));
             } else if (isConnectedTo(found.teleport().to())) {
@@ -164,6 +184,22 @@ public abstract class BackroomsLevel {
         });
 
         return possibleTransitions;
+    }
+
+    /**
+     * Where the exits of this level lead on the route this world shares, recording it if nobody left it yet.
+     */
+    public BackroomsLevel routeNext(PlayerComponent playerComponent, World world) {
+        if (world.getServer() == null) {
+            return null;
+        }
+        WorldEvents events = InitializeComponents.EVENTS.get(world.getServer().getOverworld());
+        boolean known = events.getRouteChain().next(this.levelId).isPresent();
+        BackroomsLevel next = BackroomsRoute.next(this, playerComponent.getRouteSeed(), events.getRouteChain(), this.random);
+        if (!known && next != null) {
+            events.sync();
+        }
+        return next;
     }
 
     private LevelTransition reroute(LevelTransition transition, BackroomsLevel next, PlayerComponent playerComponent) {

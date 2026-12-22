@@ -3,6 +3,7 @@ package com.sp;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.sp.entity.client.model.PartygoerMesh;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -195,6 +196,85 @@ class ResourcesTest {
         int k = skin.getWidth() / 64;
         int alpha = skin.getRGB(12 * k, 12 * k) >>> 24;
         assertEquals(255, alpha, "The face is transparent");
+    }
+
+    @Test
+    @DisplayName("The partygoer texture is square, detailed and painted under every corner of its mesh")
+    void partygoerTexture() throws IOException {
+        assertPainted("textures/entity/partygoer.png", 512, PartygoerMesh.BONES);
+        assertPainted("textures/entity/partygoer_far.png", 128, PartygoerMesh.FAR);
+    }
+
+    private static void assertPainted(String texture, int minimum, Map<String, PartygoerMesh.Bone> bones) throws IOException {
+        BufferedImage skin = ImageIO.read(asset(texture).orElseThrow(() -> new AssertionError("Missing " + texture)).toFile());
+        assertEquals(skin.getWidth(), skin.getHeight(), "The texture must be square");
+        assertTrue(skin.getWidth() >= minimum, texture + " is too small");
+        for (Map.Entry<String, PartygoerMesh.Bone> bone : bones.entrySet()) {
+            float[] quads = bone.getValue().quads();
+            for (int i = 0; i < quads.length; i += 8) {
+                int x = Math.min((int) (quads[i + 3] * skin.getWidth()), skin.getWidth() - 1);
+                int y = Math.min((int) (quads[i + 4] * skin.getHeight()), skin.getHeight() - 1);
+                assertEquals(255, skin.getRGB(x, y) >>> 24, bone.getKey() + " is transparent at " + x + ", " + y);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Every level shown from the slide has a name and a description in English and Spanish")
+    void levelNamesTranslated() throws IOException {
+        for (String language : List.of("en_us", "es_es", "es_mx")) {
+            JsonObject lang = readJson(RESOURCES.resolve("assets/" + MOD + "/lang/" + language + ".json"));
+            for (String id : List.of("level0", "level1", "level2", "poolrooms", "inf_grass", "level324", "level94")) {
+                assertTrue(lang.has("spb-revamped.level." + id + ".name"), language + " " + id);
+                assertTrue(lang.has("spb-revamped.level." + id + ".desc"), language + " " + id);
+            }
+        }
+    }
+
+    // Average of the opaque pixels, as {hue (unused), lightness, saturation} in HLS, all 0..1
+    private static float[] hls(String texture) throws IOException {
+        BufferedImage image = ImageIO.read(asset(texture).orElseThrow().toFile());
+        double r = 0, g = 0, b = 0;
+        int n = 0;
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                int argb = image.getRGB(x, y);
+                if (argb >>> 24 == 0) continue;
+                r += (argb >> 16 & 255) / 255.0;
+                g += (argb >> 8 & 255) / 255.0;
+                b += (argb & 255) / 255.0;
+                n++;
+            }
+        }
+        r /= n;
+        g /= n;
+        b /= n;
+        double max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), l = (max + min) / 2;
+        double s = max == min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+        return new float[]{0, (float) l, (float) s};
+    }
+
+    @Test
+    @DisplayName("Minecraft can load the round mouth of every slide: boxes in range, turned by angles it allows")
+    void slideMouthModelsLoad() throws IOException {
+        for (String color : new String[]{"red", "blue", "yellow"}) {
+            Path file = asset("models/block/slide_mouth_" + color + ".json").orElseThrow();
+            // The game's own reader throws on a box out of range or an angle that is not 0, 22.5 or 45
+            var model = net.minecraft.client.render.model.json.JsonUnbakedModel.deserialize(Files.readString(file));
+            assertEquals(32, model.getElements().size(), color);
+        }
+    }
+
+    @Test
+    @DisplayName("Level FUN looks like a children's party place: white walls and ceiling, bright floor tiles")
+    void funTonesAreBright() throws IOException {
+        float[] wall = hls("textures/block/fun_wallpaper.png");
+        assertTrue(wall[1] >= 0.8F, "walls not white: " + wall[1]);
+        assertTrue(hls("textures/block/fun_wainscot.png")[1] < wall[1], "the foot of the wall is darker, with its skirting board");
+        assertTrue(hls("textures/block/fun_ceiling.png")[1] >= 0.8F, "ceiling not white");
+        for (String tile : new String[]{"yellow", "blue"}) {
+            assertTrue(hls("textures/block/fun_tile_" + tile + ".png")[2] >= 0.5F, tile + " tiles washed out");
+        }
     }
 
     @Test

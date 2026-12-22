@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "spb-revamped:block/slide_plastic_yellow",
+    "top": "spb-revamped:block/slide_plastic_yellow",
+    "side": "spb-revamped:block/slide_plastic_yellow"
+  }
+}

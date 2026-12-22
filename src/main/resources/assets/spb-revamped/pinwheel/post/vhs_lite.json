@@ -1,0 +1,44 @@
+{
+    "stages": [
+        {
+            "type": "veil:blit",
+            "shader": "spb-revamped:vhs/vhs_post",
+            "in": "minecraft:main",
+            "out": "swap"
+        },
+        {
+            "type": "veil:blit",
+            "shader": "spb-revamped:vhs/glitch",
+            "in": "swap",
+            "out": "veil:post"
+        }
+    ],
+    "framebuffers": {
+        "swap": {
+            "depth": true
+        }
+    },
+    "textures": {
+        "VhsNoise": {
+            "type": "location",
+            "location": "spb-revamped:textures/shaders/vhs_noise.png"
+        },
+        "RNoiseDir": {
+            "type": "location",
+            "location": "spb-revamped:textures/shaders/rnoisedir.png"
+        },
+        "NormalSampler": {
+            "type": "framebuffer",
+            "name": "veil:opaque",
+            "sampler": 2
+        },
+        "HandDepth": {
+            "type": "framebuffer",
+            "name": "veil:first_person:depth"
+        },
+        "TotalDepth": {
+            "type": "framebuffer",
+            "name": "minecraft:main:depth"
+        }
+    }
+}

@@ -1,24 +1,29 @@
 package com.sp.sounds.voicechat;
 
 import com.sp.SPBRevamped;
+import com.sp.command.SkinWalkerTestCommand;
 import com.sp.cca_stuff.InitializeComponents;
 import com.sp.cca_stuff.PlayerComponent;
 import com.sp.compat.modmenu.ConfigStuff;
 import com.sp.entity.voice.VictimPhrases;
 import com.sp.entity.voice.VoiceCloner;
 import com.sp.entity.voice.VoiceTranscriber;
+import com.sp.item.custom.WalkieTalkieItem;
+import de.maxhenkel.voicechat.api.ServerPlayer;
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
 import de.maxhenkel.voicechat.api.events.*;
 import de.maxhenkel.voicechat.api.opus.OpusDecoder;
+import de.maxhenkel.voicechat.api.packets.StaticSoundPacket;
 import de.maxhenkel.voicechat.voice.common.Utils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
@@ -83,6 +88,7 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
             registration.registerEvent(OpenALSoundEvent.class, this::SkinWalkerVoicesPitchDown);
             registration.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, this::processLocationalSound);
             registration.registerEvent(ClientReceiveSoundEvent.EntitySound.class, this::processEntitySound);
+            registration.registerEvent(ClientReceiveSoundEvent.StaticSound.class, this::processStaticSound);
         }
         registration.registerEvent(MicrophonePacketEvent.class, this::recordPlayersTalking);
         registration.registerEvent(VoicechatServerStoppedEvent.class, this::onServerStop);
@@ -117,7 +123,7 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
     }
 
     private void applyRoboticVoiceEffect(int source) {
-        AL10.alSourcef(source, AL10.AL_PITCH, 0.78f);
+        AL10.alSourcef(source, AL10.AL_PITCH, RoboticEffect.PITCH);
 
         AL10.alSourcei(source, EXTEfx.AL_DIRECT_FILTER, EXTEfx.AL_FILTER_LOWPASS);
         AL10.alSourcef(source, EXTEfx.AL_LOWPASS_GAIN, 0.6f);
@@ -129,35 +135,37 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
     private void processLocationalSound(ClientReceiveSoundEvent.LocationalSound event) {
         short[] audio = event.getRawAudio();
         if (audio == null || audio.length == 0) return;
-        event.setRawAudio(processAudioRobotic(audio));
+        event.setRawAudio(RoboticEffect.apply(audio));
     }
 
     private void processEntitySound(ClientReceiveSoundEvent.EntitySound event) {
         short[] audio = event.getRawAudio();
         if (audio == null || audio.length == 0) return;
-        event.setRawAudio(processAudioRobotic(audio));
+        event.setRawAudio(RoboticEffect.apply(audio));
     }
 
-    private short[] processAudioRobotic(short[] audio) {
-        short[] processed = new short[audio.length];
-        double pitchFactor = 0.78;
-        int sampleRate = 48000;
-        double pitchShift = pitchFactor;
+    // Static sounds only come from the walkie-talkie: the same robotic voice, through a small speaker with static.
+    private void processStaticSound(ClientReceiveSoundEvent.StaticSound event) {
+        short[] audio = event.getRawAudio();
+        if (audio == null || audio.length == 0) return;
+        event.setRawAudio(processAudioRadio(RoboticEffect.apply(audio)));
+    }
 
+    private short[] processAudioRadio(short[] audio) {
+        short[] processed = new short[audio.length];
+        java.util.Random noise = new java.util.Random();
+        double low = 0;
+        double prev = 0;
+        double high = 0;
         for (int i = 0; i < audio.length; i++) {
             double sample = audio[i] / 32768.0;
-
-            sample *= 0.95;
-
-            double quantize = 0.3;
-            double levels = 1.0 / (quantize + 0.01);
-            sample = Math.round(sample * levels) / levels;
-
-            sample = Math.max(-1.0, Math.min(1.0, sample));
-
-            processed[i] = (short)(sample * 32767);
+            // A one pole low pass (~3 kHz) and high pass (~300 Hz): only the middle of the voice gets through.
+            low += 0.33 * (sample - low);
+            high = 0.96 * (high + low - prev);
+            prev = low;
+            double out = high * 1.6 + (noise.nextDouble() - 0.5) * 0.04;
+            processed[i] = (short) (Math.max(-1.0, Math.min(1.0, out)) * 32767);
         }
-
         return processed;
     }
 
@@ -187,6 +195,7 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
             PlayerComponent component = InitializeComponents.PLAYER.get(player);
             if(!component.shouldBeMuted()) {
                 component.setSpeaking(true);
+                relayOverRadio(player, microphonePacketEvent);
 
                 boolean prevWasSpeaking = wasSpeaking.getOrDefault(player.getUuid(), false);
                 wasSpeaking.put(player.getUuid(), true);
@@ -275,6 +284,33 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
     }
 
     /**
+     * A player talking with a walkie-talkie in hand is heard by everyone in the same level who carries one, out of
+     * proximity range. Close players already hear them directly, so they do not get it twice.
+     */
+    private void relayOverRadio(PlayerEntity player, MicrophonePacketEvent event) {
+        if (!WalkieTalkieItem.isTransmitting(player)) return;
+        VoicechatServerApi api = event.getVoicechat();
+        StaticSoundPacket packet = event.getPacket().staticSoundPacketBuilder().build();
+        for (ServerPlayer listener : radioListeners(api, player, player.getPos())) {
+            VoicechatConnection connection = api.getConnectionOf(listener);
+            if (connection != null) {
+                api.sendStaticSoundPacketTo(connection, packet);
+            }
+        }
+    }
+
+    /**
+     * Everyone carrying a walkie-talkie in the world of {@code source}, in radio range of {@code pos} but out of
+     * proximity voice range.
+     */
+    public static Collection<ServerPlayer> radioListeners(VoicechatServerApi api, net.minecraft.entity.Entity source, Vec3d pos) {
+        double proximity = api.getVoiceChatDistance();
+        return api.getPlayersInRange(api.fromServerLevel(source.getWorld()), api.createPosition(pos.x, pos.y, pos.z), WalkieTalkieItem.RANGE,
+                listener -> listener.getPlayer() instanceof PlayerEntity other && other != source
+                        && WalkieTalkieItem.carries(other) && other.getPos().distanceTo(pos) > proximity);
+    }
+
+    /**
      * The player talked, but there is no transcription of what they said.
      */
     public static void pushVoiceInput(PlayerEntity player) {
@@ -301,6 +337,10 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
 
     private static synchronized void pushInput(PlayerEntity player, String text, String language) {
         if (player == null) return;
+        if (player instanceof ServerPlayerEntity serverPlayer && SkinWalkerTestCommand.isListening(player.getUuid())) {
+            SkinWalkerTestCommand.answer(serverPlayer, text, language);
+            return;
+        }
         // The player's position is read off the game thread, a slightly stale value is fine here.
         HeardInput input = new HeardInput(player.getUuid(), player.getName().getString(), player.getWorld().getRegistryKey(),
                 player.getPos(), text, language, System.currentTimeMillis());
@@ -353,6 +393,7 @@ public class BackroomsVoicechatPlugin implements VoicechatPlugin {
         wasSpeaking.remove(playerUUID);
         randomSpeakingList.remove(playerUUID);
         VictimPhrases.forget(playerUUID);
+        SkinWalkerTestCommand.forget(playerUUID);
         VoiceCloner.forget(playerUUID);
     }
 

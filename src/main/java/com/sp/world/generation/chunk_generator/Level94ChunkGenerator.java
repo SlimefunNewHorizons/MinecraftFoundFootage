@@ -2,13 +2,9 @@ package com.sp.world.generation.chunk_generator;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.sp.world.generation.PieceStates;
 import com.sp.world.generation.chunk_generator.Level94Blueprint.Piece;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.state.property.Property;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.biome.source.BiomeSource;
@@ -19,9 +15,7 @@ import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.chunk.ChunkGeneratorSettings;
 import net.minecraft.world.gen.noise.NoiseConfig;
 
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
 /**
@@ -43,8 +37,6 @@ public class Level94ChunkGenerator extends BackroomsChunkGenerator {
                     )
                     .apply(instance, instance.stable(Level94ChunkGenerator::new))
     );
-
-    private static final Map<Piece, BlockState> STATES = new ConcurrentHashMap<>();
 
     private final RegistryEntry<ChunkGeneratorSettings> settings;
 
@@ -73,40 +65,6 @@ public class Level94ChunkGenerator extends BackroomsChunkGenerator {
     }
 
     /**
-     * The block state for a blueprint piece. Unknown ids or properties are a programming error and fail loudly.
-     */
-    private static BlockState resolve(Piece piece) {
-        return STATES.computeIfAbsent(piece, p -> {
-            Identifier id = new Identifier(p.id());
-            if (!Registries.BLOCK.containsId(id)) {
-                throw new IllegalStateException("Level 94 blueprint uses an unknown block: " + id);
-            }
-
-            Block block = Registries.BLOCK.get(id);
-            BlockState state = block.getDefaultState();
-            if (p.properties().isEmpty()) {
-                return state;
-            }
-
-            for (String pair : p.properties().split(",")) {
-                String[] keyValue = pair.split("=");
-                Property<?> property = block.getStateManager().getProperty(keyValue[0]);
-                if (property == null) {
-                    throw new IllegalStateException("Block " + id + " has no property " + keyValue[0]);
-                }
-                state = with(state, property, keyValue[1]);
-            }
-            return state;
-        });
-    }
-
-    private static <T extends Comparable<T>> BlockState with(BlockState state, Property<T> property, String value) {
-        return property.parse(value)
-                .map(parsed -> state.with(property, parsed))
-                .orElseThrow(() -> new IllegalStateException("Invalid value " + value + " for property " + property.getName()));
-    }
-
-    /**
      * Writes blueprint pieces into a single chunk, silently dropping everything outside of it.
      */
     private static final class ChunkSink implements Level94Blueprint.Sink {
@@ -129,7 +87,7 @@ public class Level94ChunkGenerator extends BackroomsChunkGenerator {
         @Override
         public void set(int x, int y, int z, Piece piece) {
             if (contains(x, z) && y >= 0 && y < 384) {
-                chunk.setBlockState(mutable.set(x, y, z), resolve(piece), false);
+                chunk.setBlockState(mutable.set(x, y, z), PieceStates.resolve(piece), false);
             }
         }
     }

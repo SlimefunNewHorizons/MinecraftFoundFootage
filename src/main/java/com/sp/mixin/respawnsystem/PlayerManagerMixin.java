@@ -49,6 +49,10 @@ public class PlayerManagerMixin {
 
     @Redirect(method = "respawnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayerEntity;getSpawnPointPosition()Lnet/minecraft/util/math/BlockPos;"))
     private BlockPos setSpawnPointPos(ServerPlayerEntity instance){
+        // Level FUN: the death spot is a slide tube or a maze that gets torn down, so always the lobby
+        if (targetPlayer.getWorld().getRegistryKey() == BackroomsLevels.FUN_WORLD_KEY) {
+            return BlockPos.ofFloored(BackroomsLevels.FUN_BACKROOMS_LEVEL.getSpawnPos());
+        }
         if(BackroomsLevels.isInBackrooms(targetPlayer.getWorld().getRegistryKey())) {
             BlockPos checkpointPos = getCheckpointPos(targetPlayer);
             if (checkpointPos != null) {
@@ -73,6 +77,9 @@ public class PlayerManagerMixin {
 
     @Redirect(method = "respawnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;findRespawnPosition(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/util/math/BlockPos;FZZ)Ljava/util/Optional;"))
     private Optional<Vec3d> respawn(ServerWorld world, BlockPos pos, float angle, boolean forced, boolean alive){
+        if (targetPlayer.getWorld().getRegistryKey() == BackroomsLevels.FUN_WORLD_KEY) {
+            return Optional.of(BackroomsLevels.FUN_BACKROOMS_LEVEL.getSpawnPos());
+        }
         if(BackroomsLevels.isInBackrooms(targetPlayer.getWorld().getRegistryKey())) {
             BlockPos checkpointPos = getCheckpointPos(targetPlayer);
             if (checkpointPos != null) {

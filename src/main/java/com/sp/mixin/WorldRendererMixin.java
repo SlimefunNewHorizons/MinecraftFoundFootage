@@ -25,7 +25,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import static org.lwjgl.opengl.GL11C.*;
 
-@Mixin(WorldRenderer.class)
+// Above Sodium's priority (1000): Sodium overwrites renderClouds, and Mixin only lets a higher priority inject into it
+@Mixin(value = WorldRenderer.class, priority = 1100)
 public abstract class WorldRendererMixin {
     @Shadow
     private int ticks;

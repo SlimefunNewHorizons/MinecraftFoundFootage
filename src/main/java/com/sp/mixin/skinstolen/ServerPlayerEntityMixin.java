@@ -16,7 +16,8 @@ public abstract class ServerPlayerEntityMixin {
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayerEntity;setCameraEntity(Lnet/minecraft/entity/Entity;)V", ordinal = 0))
     private void cantEscapeSpectating(ServerPlayerEntity instance, Entity entity){
         PlayerComponent component = InitializeComponents.PLAYER.get(instance);
-        if(!component.hasBeenCaptured()){
+        //*Caught by the SkinWalker or dead in Level FUN: you can not leave the body you are watching from
+        if(!component.hasBeenCaptured() && !component.isFunDead()){
             instance.setCameraEntity(entity);
         }
     }
@@ -32,7 +33,7 @@ public abstract class ServerPlayerEntityMixin {
     @Redirect(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayerEntity;setCameraEntity(Lnet/minecraft/entity/Entity;)V"))
     private void dontChangeTargets(ServerPlayerEntity instance, Entity entity){
         PlayerComponent component = InitializeComponents.PLAYER.get((ServerPlayerEntity) (Object) this);
-        if (!component.hasBeenCaptured() && !component.isBeingCaptured()){
+        if (!component.hasBeenCaptured() && !component.isBeingCaptured() && !component.isFunDead()){
             instance.setCameraEntity(entity);
         }
     }

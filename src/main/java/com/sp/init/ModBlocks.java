@@ -3,11 +3,14 @@ package com.sp.init;
 import com.sp.SPBRevamped;
 import com.sp.block.SprintBlockSoundGroup;
 import com.sp.block.custom.*;
+import com.sp.block.custom.fun.*;
 import com.sp.block.custom.pipes.*;
 import net.fabricmc.fabric.api.item.v1.FabricItemSettings;
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockSetType;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.DoorBlock;
 import net.minecraft.block.GlassBlock;
 import net.minecraft.block.SlabBlock;
 import net.minecraft.item.BlockItem;
@@ -266,6 +269,81 @@ public class ModBlocks {
     public static final Block STOP_SIGN = registerBlock("stop_sign",
             new StopSignBlock(FabricBlockSettings.copyOf(Blocks.IRON_BLOCK).hardness(-1f).nonOpaque().noBlockBreakParticles().sounds(SprintBlockSoundGroup.METAL)));
 
+    ///////Level FUN Stuff//////
+    public static final Block FUN_WALLPAPER = registerBlock("fun_wallpaper",
+            new Block(FabricBlockSettings.copyOf(Blocks.OAK_PLANKS).hardness(-1f).noBlockBreakParticles()));
+
+    // The foot of the walls, with the skirting board
+    public static final Block FUN_WAINSCOT = registerBlock("fun_wainscot",
+            new Block(FabricBlockSettings.copyOf(Blocks.OAK_PLANKS).hardness(-1f).noBlockBreakParticles()));
+
+    // The floor: vinyl tiles, one to a block, laid in a checker of white with yellow and blue
+    public static final Block FUN_TILE_WHITE = registerBlock("fun_tile_white", funSurface());
+    public static final Block FUN_TILE_YELLOW = registerBlock("fun_tile_yellow", funSurface());
+    public static final Block FUN_TILE_BLUE = registerBlock("fun_tile_blue", funSurface());
+
+    // The light panels in the ceiling
+    public static final Block FUN_LIGHT = registerBlock("fun_light",
+            new Block(FabricBlockSettings.copyOf(Blocks.WHITE_CONCRETE).hardness(-1f).noBlockBreakParticles().luminance(15)));
+
+    public static final Block FUN_CEILING = registerBlock("fun_ceiling",
+            new Block(FabricBlockSettings.copyOf(Blocks.WHITE_CONCRETE).hardness(-1f).noBlockBreakParticles()));
+
+    public static final Block CONFETTI = registerBlock("confetti",
+            new net.minecraft.block.CarpetBlock(FabricBlockSettings.copyOf(Blocks.WHITE_CARPET).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+
+    public static final Block BALLOON_RED = registerBlock("balloon_red",
+            new BalloonBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+
+    public static final Block BALLOON_BLUE = registerBlock("balloon_blue",
+            new BalloonBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+
+    public static final Block BALLOON_YELLOW = registerBlock("balloon_yellow",
+            new BalloonBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+
+    public static final Block GARLAND = registerBlock("garland",
+            new GarlandBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+
+    public static final Block PARTY_DOOR = registerBlock("party_door",
+            new DoorBlock(FabricBlockSettings.copyOf(Blocks.OAK_DOOR).hardness(-1f).noBlockBreakParticles(), BlockSetType.OAK));
+
+    public static final Block PARTY_TABLE = registerBlock("party_table",
+            new PartyTableBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noBlockBreakParticles()));
+
+    public static final Block SNACK_PLATE = registerBlock("snack_plate",
+            new SnackPlateBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+
+    // The slides: moulded plastic for the arch and the tube, stairs up to the mouth, the trough inside
+    public static final Block SLIDE_PLASTIC_RED = registerBlock("slide_plastic_red", slidePlastic());
+    public static final Block SLIDE_PLASTIC_BLUE = registerBlock("slide_plastic_blue", slidePlastic());
+    public static final Block SLIDE_PLASTIC_YELLOW = registerBlock("slide_plastic_yellow", slidePlastic());
+
+    public static final Block SLIDE_STAIRS_RED = registerBlock("slide_stairs_red",
+            new SlideStairsBlock(SLIDE_PLASTIC_RED.getDefaultState(), FabricBlockSettings.copyOf(SLIDE_PLASTIC_RED)));
+    public static final Block SLIDE_STAIRS_BLUE = registerBlock("slide_stairs_blue",
+            new SlideStairsBlock(SLIDE_PLASTIC_BLUE.getDefaultState(), FabricBlockSettings.copyOf(SLIDE_PLASTIC_BLUE)));
+    public static final Block SLIDE_STAIRS_YELLOW = registerBlock("slide_stairs_yellow",
+            new SlideStairsBlock(SLIDE_PLASTIC_YELLOW.getDefaultState(), FabricBlockSettings.copyOf(SLIDE_PLASTIC_YELLOW)));
+
+    public static final Block SLIDE_CHUTE_RED = registerBlock("slide_chute_red", new SlideChuteBlock(slideSettings().nonOpaque()));
+    public static final Block SLIDE_CHUTE_BLUE = registerBlock("slide_chute_blue", new SlideChuteBlock(slideSettings().nonOpaque()));
+    public static final Block SLIDE_CHUTE_YELLOW = registerBlock("slide_chute_yellow", new SlideChuteBlock(slideSettings().nonOpaque()));
+
+    public static final Block SLIDE_MOUTH_RED = registerBlock("slide_mouth_red", new SlideMouthBlock(slideSettings().nonOpaque().noCollision()));
+    public static final Block SLIDE_MOUTH_BLUE = registerBlock("slide_mouth_blue", new SlideMouthBlock(slideSettings().nonOpaque().noCollision()));
+    public static final Block SLIDE_MOUTH_YELLOW = registerBlock("slide_mouth_yellow", new SlideMouthBlock(slideSettings().nonOpaque().noCollision()));
+
+    private static Block funSurface() {
+        return new Block(FabricBlockSettings.copyOf(Blocks.WHITE_CONCRETE).hardness(-1f).noBlockBreakParticles());
+    }
+
+    private static FabricBlockSettings slideSettings() {
+        return FabricBlockSettings.copyOf(Blocks.WHITE_CONCRETE).hardness(-1f).noBlockBreakParticles();
+    }
+
+    private static Block slidePlastic() {
+        return new Block(slideSettings());
+    }
 
     private static Block registerBlock(String name, Block block) {
         registerBlockItem(name, block);

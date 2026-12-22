@@ -78,10 +78,11 @@ public class IntegrityTestCommand {
         total++;
         boolean entitiesOk = ModEntities.SKIN_WALKER_ENTITY != null
                 && ModEntities.SMILER_ENTITY != null
-                && ModEntities.PAPER_POLICE_ENTITY != null;
+                && ModEntities.PAPER_POLICE_ENTITY != null
+                && ModEntities.PARTYGOER != null;
         if (entitiesOk) {
             passed++;
-            player.sendMessage(Text.literal("§a[PASS] §fEntidades registradas (SkinWalker, Smiler, PaperPolice)"), false);
+            player.sendMessage(Text.literal("§a[PASS] §fEntidades registradas (SkinWalker, Smiler, PaperPolice, Partygoer)"), false);
         } else {
             player.sendMessage(Text.literal("§c[FAIL] §fUna o más entidades no se registraron."), false);
         }

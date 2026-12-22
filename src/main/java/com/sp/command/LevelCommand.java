@@ -65,8 +65,7 @@ public class LevelCommand {
                             if (goingToBackrooms) {
                                 // Same as entering through a wall: the overworld inventory is kept safe until the player escapes.
                                 if (!wasInBackrooms) {
-                                    playerComponent.savePlayerInventory();
-                                    player.getInventory().clear();
+                                    playerComponent.enterBackroomsInventory();
                                 }
                                 pos = backroomsLevel.getSafeSpawnPos();
                             } else {

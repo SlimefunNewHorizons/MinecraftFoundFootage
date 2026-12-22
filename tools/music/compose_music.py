@@ -7,7 +7,12 @@ Writes into src/main/resources/assets/spb-revamped/sounds/music/:
                          broken (tape wobble and repeated bars, then wrong notes and dropouts, then a slowed,
                          muffled ruin). The game plays the four in sync and crossfades them by zone.
   infinite_field.ogg     sparse piano over a low drone with long silences, for the endless grass field.
+  fun_party.ogg          Level FUN: a slightly out of tune music box over an oom-pah party march, 120 BPM.
+  fun_chase.ogg          Level FUN: what plays when the party music cuts out, fast and tense, 170 BPM.
+And the Level FUN effects into sounds/fun/: scratch (record stop), coin, slide, laugh (mono where positional).
 All loops are seamless: effects and reverb are circular over the loop length.
+
+    python tools/music/compose_music.py fun     only the Level FUN sounds
 Needs numpy and ffmpeg (libvorbis).
 """
 import os
@@ -19,6 +24,7 @@ import numpy as np
 
 SR = 44100
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "src", "main", "resources", "assets", "spb-revamped", "sounds", "music")
+OUT_FUN = os.path.join(OUT, "..", "fun")
 
 
 def hz(midi):
@@ -184,7 +190,7 @@ def crush(x, levels, mix):
     return x * (1 - mix) + np.round(x * levels) / levels * mix
 
 
-def write_ogg(stereo, name, quality=4):
+def write_ogg(stereo, name, quality=4, folder=None, mono=False):
     stereo = stereo / max(1e-9, np.max(np.abs(stereo))) * 0.89
     pcm = (np.clip(stereo, -1, 1) * 32767).astype("<i2")
     tmp = os.path.join(tempfile.gettempdir(), name + ".wav")
@@ -193,9 +199,11 @@ def write_ogg(stereo, name, quality=4):
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
-    os.makedirs(OUT, exist_ok=True)
-    target = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-c:a", "libvorbis", "-q:a", str(quality), target], check=True)
+    folder = folder or OUT
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, name + ".ogg")
+    channels = ["-ac", "1"] if mono else []
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, *channels, "-c:a", "libvorbis", "-q:a", str(quality), target], check=True)
     os.remove(tmp)
     print("wrote", os.path.relpath(target), f"{len(stereo) / SR:.1f} s")
 
@@ -350,7 +358,183 @@ def desolation():
     write_ogg(stereo, "infinite_field", quality=3)
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Level FUN
+# ---------------------------------------------------------------------------------------------------------
+
+def square(f, dur, duty=0.5, decay=0.25):
+    n = int((dur + 0.05) * SR)
+    t = np.arange(n) / SR
+    y = np.where((f * t) % 1.0 < duty, 1.0, -1.0)
+    y = lowpass(y, 4000)
+    release = np.clip((dur - t) / 0.02, 0, 1)
+    return y * env(n, 0.002, decay) * release
+
+
+def sag(x, spans, cents):
+    """The tape drags: in each (start, length) span the speed dips by `cents` and then catches up again, so the rest
+    of the loop stays in time (the dip and the catch up cancel out)."""
+    n = len(x)
+    c = np.zeros(n)
+    for start, length in spans:
+        a, m = int(start * SR), int(length * SR)
+        u = np.arange(m) / m
+        c[a:a + m] += -cents * np.sin(2 * np.pi * u)
+    speed = 2 ** (c / 1200)
+    src = (np.arange(n) + np.cumsum(speed - 1)) % n
+    return np.interp(src, np.arange(n), x, period=n)
+
+
+def giggle():
+    """A giggle from somewhere: short vowel pulses getting higher (dry, mono)."""
+    laugh = np.zeros(int(1.4 * SR))
+    m = int(0.14 * SR)
+    tt = np.arange(m) / SR
+    for i in range(6):
+        f0 = 260 + 25 * i
+        vowel = np.sin(2 * np.pi * f0 * tt) + 0.5 * np.sin(2 * np.pi * 2 * f0 * tt) + 0.3 * np.sin(2 * np.pi * 800 * tt)
+        add(laugh, vowel * np.sin(np.pi * tt / 0.14) * (0.9 - 0.08 * i), 0.05 + i * 0.19)
+    return laugh
+
+
+def party():
+    """A minor, 16 bars at 90 BPM: a party that went wrong. A music box going more and more out of tune over a slow
+    oom-pah, the tape dragging, a low hum underneath, giggles far away and a note that skips like a broken toy."""
+    beat = 60 / 90
+    bar = 4 * beat
+    n = int(16 * bar * SR)
+    length = n / SR
+    # (root, chord) per bar, 8 bars played twice
+    chords = [(45, [57, 60, 64]), (41, [57, 60, 65]), (40, [56, 59, 64]), (45, [57, 60, 64]),
+              (38, [57, 62, 65]), (46, [58, 62, 65]), (40, [56, 59, 62]), (45, [57, 60, 64])]
+    melody = [(0, 0, 1, 76), (0, 1, 1, 72), (0, 2, 1.5, 69), (0, 3.5, 0.5, 68),
+              (1, 0, 1, 69), (1, 1, 1, 72), (1, 2, 2, 77),
+              (2, 0, 1.5, 76), (2, 1.5, 0.5, 75), (2, 2, 1, 76), (2, 3, 1, 71),
+              (3, 0, 3, 69),
+              (4, 0, 1, 74), (4, 1, 1, 77), (4, 2, 1.5, 81), (4, 3.5, 0.5, 80),
+              (5, 0, 1, 77), (5, 1, 1, 74), (5, 2, 2, 70),
+              (6, 0, 1, 71), (6, 1, 1, 68), (6, 2, 1, 64), (6, 3, 1, 65),
+              (7, 0, 3, 69)]
+    second_half = [(b + 8, at, beats, midi - (12 if b in (2, 5) else 0)) for b, at, beats, midi in melody]
+    notes = melody + second_half
+
+    lead = np.zeros(n)
+    for b, at, beats, midi in notes:
+        start = b * bar + at * beat
+        # Out of tune: 0 cents at the loop point, 40 in the middle, so the loop joins cleanly
+        cents = 20 - 20 * np.cos(2 * np.pi * start / length)
+        add(lead, musicbox(hz(midi) * 2 ** (cents / 1200), beats * beat), start)
+    # The broken toy: two notes that skip and repeat
+    for b, at, midi in ((3, 2, 69), (13, 1, 70)):
+        for k in range(3):
+            add(lead, musicbox(hz(midi) * 2 ** (25 / 1200), 0.08) * (0.8 - 0.2 * k), b * bar + at * beat + k * 0.09)
+
+    low = np.zeros(n)
+    for b in range(16):
+        root, triad = chords[b % 8]
+        for k in range(4):
+            at = b * bar + k * beat
+            if k % 2 == 0:
+                add(low, bass(hz(root + (0 if k == 0 else 7)), beat * 0.7) * 0.9, at)
+            else:
+                for midi in triad:
+                    add(low, square(hz(midi - 12), beat * 0.25, duty=0.3, decay=0.1) * 0.16, at)
+
+    t = np.arange(n) / SR
+    drone = lowpass(np.sin(2 * np.pi * 55 * t) + 0.8 * np.sin(2 * np.pi * hz(34) * t), 300) * 0.1
+
+    laughs = np.zeros(n)
+    for b in (5, 13):
+        add(laughs, giggle() * 0.5, b * bar + 1.3 * beat)
+
+    mono = 0.75 * lead + 0.5 * low + drone
+    mono = wow(mono, 30, round(0.25 * length), flutter_cents=6)
+    mono = sag(mono, [(4 * bar - 0.5 * beat, beat), (11 * bar + 1.5 * beat, beat)], 80)
+    stereo = reverb(mono, 1.8, 0.3, 77, brightness=4200) + reverb(laughs, 3.0, 0.6, 78, brightness=2500) * 0.24
+    write_ogg(stereo, "fun_party")
+
+
+def chase():
+    """A minor, 16 bars at 170 BPM: a distorted pulse, tritone stabs, a heartbeat kick and a tone that keeps rising
+    forever (a Shepard tone, one octave per loop, so the loop joins without the rise ever ending)."""
+    beat = 60 / 170
+    bar = 4 * beat
+    n = int(16 * bar * SR)
+    length = n / SR
+    rng = np.random.default_rng(170)
+    roots = [45, 45, 46, 45, 41, 40, 45, 44]
+    low = np.zeros(n)
+    stabs = np.zeros(n)
+    drums = np.zeros(n)
+    kick_n = int(0.2 * SR)
+    kt = np.arange(kick_n) / SR
+    kick = np.sin(2 * np.pi * (45 + 80 * np.exp(-kt / 0.03)) * kt) * np.exp(-kt / 0.14)
+    hat_n = int(0.04 * SR)
+    hat = lowpass(rng.standard_normal(hat_n), 9000) * np.exp(-np.arange(hat_n) / SR / 0.01) * 0.12
+    for b in range(16):
+        root = roots[b % 8]
+        for k in range(8):
+            at = b * bar + k * beat / 2
+            add(low, square(hz(root + (12 if k % 4 == 3 else 0)), beat * 0.42, duty=0.25, decay=0.25), at)
+            add(drums, hat, at + beat / 4)
+        # Heartbeat: lub-dub on 1 and 3
+        for k in (0, 2):
+            add(drums, kick, b * bar + k * beat)
+            add(drums, kick * 0.6, b * bar + k * beat + 0.13)
+        # Tritone stabs on the off-beats of 2 and 4
+        for k in (1.5, 3.5):
+            for midi in (root + 12, root + 18):
+                add(stabs, square(hz(midi), beat * 0.2, duty=0.5, decay=0.06), b * bar + k * beat)
+    low = np.tanh(3.0 * low)
+    stabs = np.tanh(2.5 * stabs) * 0.5
+
+    t = np.arange(n) / SR
+    shepard = np.zeros(n)
+    for k in range(8):
+        octave = k + t / length
+        freq_phase = 2 * np.pi * 40 * 2 ** k * length / np.log(2) * (2 ** (t / length) - 1)
+        loudness = np.exp(-0.5 * ((octave - 4.0) / 1.4) ** 2)
+        shepard += np.sin(freq_phase) * loudness
+    shepard = lowpass(shepard, 5000) * 0.07
+
+    mono = 0.6 * low + 0.7 * stabs + 0.9 * drums + shepard
+    stereo = reverb(mono, 0.9, 0.18, 170, brightness=5000)
+    write_ogg(stereo, "fun_chase")
+
+
+def fun_effects():
+    rng = np.random.default_rng(5)
+    # Record scratch: the party stops dead
+    n = int(0.7 * SR)
+    t = np.arange(n) / SR
+    glide = np.cumsum(hz(76) * np.exp(-t / 0.18)) / SR
+    scratch = np.sin(2 * np.pi * glide) * np.exp(-t / 0.35) + lowpass(rng.standard_normal(n), 3000) * np.exp(-t / 0.08) * 0.6
+    write_ogg(np.stack([scratch, scratch], axis=1), "scratch", folder=OUT_FUN)
+
+    coin = np.zeros(int(0.35 * SR))
+    add(coin, square(hz(83), 0.07, duty=0.5, decay=0.1), 0)
+    add(coin, square(hz(88), 0.22, duty=0.5, decay=0.15), 0.07)
+    write_ogg(np.stack([coin, coin], axis=1), "coin", folder=OUT_FUN, mono=True)
+
+    # Plastic slide: one stretch of the ride, 5 s, played at the start of every stretch
+    n = int(5.0 * SR)
+    t = np.arange(n) / SR
+    rumble = lowpass(rng.standard_normal(n), 350) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.9 * t))
+    whoosh = lowpass(rng.standard_normal(n), 2500) * np.clip(np.sin(2 * np.pi * 0.35 * t), 0, 1) ** 3 * 0.5
+    slide = (rumble + whoosh) * np.clip(t / 0.5, 0, 1) * np.clip((5.0 - t) / 1.0, 0, 1)
+    write_ogg(np.stack([slide, slide * 0.9], axis=1), "slide", folder=OUT_FUN)
+
+    laugh = giggle()
+    laugh = reverb(laugh, 1.2, 0.35, 9)[:, 0]
+    write_ogg(np.stack([laugh, laugh], axis=1), "laugh", folder=OUT_FUN, mono=True)
+
+
 if __name__ == "__main__":
-    for z in (1, 2, 3, 4):
-        nostalgia(z)
-    desolation()
+    import sys
+    if "fun" not in sys.argv[1:]:
+        for z in (1, 2, 3, 4):
+            nostalgia(z)
+        desolation()
+    party()
+    chase()
+    fun_effects()

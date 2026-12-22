@@ -26,6 +26,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -46,6 +47,7 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -107,6 +109,8 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
     private String skinWalkerLang = "auto";
     //*Set once, the first time this player joins: the mod's language then follows their game language
     private boolean languageInitialized;
+    //*Caught in Level FUN: watching a teammate, no voice and no chat until the round ends
+    private boolean funDead;
 
     private boolean canSeeActiveSkinWalker;
     private boolean prevFlashLightOn;
@@ -183,13 +187,8 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
         }
 
         PlayerInventory inventory = this.player.getInventory();
-        //*The camcorder stays with the player: it is not part of the inventory they left behind
-        ItemStack camera = ItemStack.EMPTY;
-        for (int i = 0; i < inventory.size() && camera.isEmpty(); i++) {
-            if (inventory.getStack(i).isOf(ModItems.CAMERA)) {
-                camera = inventory.getStack(i).copy();
-            }
-        }
+        //*The camcorder and the walkie-talkie stay with the player: they are not part of the inventory they left behind
+        List<ItemStack> kept = this.takeBackroomsItems(false);
 
         inventory.clear();
         DefaultedList<ItemStack> mainInventory = inventory.main;
@@ -204,9 +203,69 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
         this.playerSavedArmorInventory.clear();
         this.playerSavedOffhandInventory.clear();
 
-        if (!camera.isEmpty() && !inventory.containsAny(Set.of(ModItems.CAMERA)) && !inventory.insertStack(camera)) {
-            this.player.dropItem(camera, false);
+        for (ItemStack stack : kept) {
+            if (!inventory.containsAny(Set.of(stack.getItem())) && !inventory.insertStack(stack)) {
+                this.player.dropItem(stack, false);
+            }
         }
+    }
+
+    /**
+     * Items the player always has in the backrooms and keeps when going home. A method, so loading this class does
+     * not register the items.
+     */
+    public static List<Item> backroomsItems() {
+        return List.of(ModItems.CAMERA, ModItems.WALKIE_TALKIE);
+    }
+
+    /**
+     * Copies of the {@link #backroomsItems()} the player carries, taken out of the inventory.
+     *
+     * @param giveMissing true to add a new one for each item the player does not carry.
+     */
+    private List<ItemStack> takeBackroomsItems(boolean giveMissing) {
+        PlayerInventory inventory = this.player.getInventory();
+        List<ItemStack> stacks = new ArrayList<>();
+        for (Item item : backroomsItems()) {
+            ItemStack found = giveMissing ? new ItemStack(item) : ItemStack.EMPTY;
+            for (int i = 0; i < inventory.size(); i++) {
+                if (inventory.getStack(i).isOf(item)) {
+                    found = inventory.getStack(i).copy();
+                    break;
+                }
+            }
+            inventory.remove(stack -> stack.isOf(item), -1, this.player.playerScreenHandler.getCraftingInput());
+            if (!found.isEmpty()) stacks.add(found);
+        }
+        return stacks;
+    }
+
+    /**
+     * Stores the overworld inventory and leaves the player with only the {@link #backroomsItems()}. One they already
+     * carry comes along instead of being stored with the overworld inventory, so there is only ever one.
+     */
+    /**
+     * Moves the player from {@code from} to {@code to} the way falling out of a level does: a black screen half way,
+     * then the level's own arrival (getting up from the floor where it has one). Also used by /animation arrival.
+     */
+    public void startTransition(BackroomsLevel from, BackroomsLevel to) {
+        this.currentTransition = new BackroomsLevel.LevelTransition(
+                40,
+                (teleport, tick) -> {
+                    if (!teleport.playerComponent().player.getWorld().isClient() && tick == 20) {
+                        SPBRevamped.sendBlackScreenPacket((ServerPlayerEntity) teleport.playerComponent().player, 20, true, false);
+                    }
+                },
+                new BackroomsLevel.CrossDimensionTeleport(this, to == BackroomsLevels.OVERWORLD_REPRESENTING_BACKROOMS_LEVEL
+                        ? OverworldRepresentingBackroomsLevel.returnPosition(this) : to.getSafeSpawnPos(), from, to),
+                (teleport, tick) -> {});
+    }
+
+    public void enterBackroomsInventory() {
+        List<ItemStack> kept = this.takeBackroomsItems(true);
+        this.savePlayerInventory();
+        this.player.getInventory().clear();
+        kept.forEach(this.player.getInventory()::insertStack);
     }
 
     private void saveInventory(DefaultedList<ItemStack> inventory1, Inventory inventory2){
@@ -392,6 +451,9 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
         this.prevGameMode = prevGameMode;
     }
 
+    public boolean isFunDead() { return funDead; }
+    public void setFunDead(boolean funDead) { this.funDead = funDead; }
+
     public String getSkinWalkerLang() { return skinWalkerLang; }
     public void setSkinWalkerLang(String lang) { this.skinWalkerLang = lang; }
 
@@ -478,6 +540,7 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
         }
         this.skinWalkerLang = tag.contains("skinWalkerLang") ? tag.getString("skinWalkerLang") : "auto";
         this.languageInitialized = tag.getBoolean("languageInitialized");
+        this.funDead = tag.getBoolean("funDead");
 
         this.playerSavedMainInventory.readNbtList(tag.getList("inventory", NbtElement.COMPOUND_TYPE));
         this.playerSavedOffhandInventory.readNbtList(tag.getList("inventoryOffHand", NbtElement.COMPOUND_TYPE));
@@ -505,6 +568,7 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
         tag.putLong("routeSeed", this.routeSeed);
         tag.putString("skinWalkerLang", this.skinWalkerLang);
         tag.putBoolean("languageInitialized", this.languageInitialized);
+        tag.putBoolean("funDead", this.funDead);
 
         if (this.checkpoint != null) {
             NbtCompound checkpointNbt = new NbtCompound();
@@ -548,7 +612,7 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
         //*Update Mute Timer
         if (this.muteTimer > 0) {
             this.muteTimer--;
-            if (this.muteTimer <= 0 && !this.isBeingCaptured && !this.hasBeenCaptured) {
+            if (this.muteTimer <= 0 && !this.isBeingCaptured && !this.hasBeenCaptured && !this.funDead) {
                 this.setShouldBeMuted(false);
                 this.sync();
             }
@@ -605,19 +669,10 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
             }
 
             //*Falling out of a level is one more exit: it follows the route too, so no level is visited twice
-            BackroomsLevel routeNext = BackroomsRoute.next(level, this.routeSeed);
+            BackroomsLevel routeNext = this.player.getY() < level.getFallOutY() && currentTransition == null
+                    ? level.routeNext(this, this.player.getWorld()) : null;
             if (this.player.getY() < level.getFallOutY() && (routeNext != null || level.getFallbackLevel() != null) && currentTransition == null) {
-                BackroomsLevel fallback = routeNext != null ? routeNext : level.getFallbackLevel();
-                currentTransition = new BackroomsLevel.LevelTransition(
-                    40,
-                    (teleport, tick) -> {
-                        if (!teleport.playerComponent().player.getWorld().isClient() && tick == 20) {
-                            SPBRevamped.sendBlackScreenPacket((ServerPlayerEntity) teleport.playerComponent().player, 20, true, false);
-                        }
-                    },
-                    new BackroomsLevel.CrossDimensionTeleport(this, fallback == BackroomsLevels.OVERWORLD_REPRESENTING_BACKROOMS_LEVEL
-                            ? OverworldRepresentingBackroomsLevel.returnPosition(this) : fallback.getSafeSpawnPos(), level, fallback),
-                    (teleport, tick) -> {});
+                this.startTransition(level, routeNext != null ? routeNext : level.getFallbackLevel());
             }
 
             BlockPos checkpointPos = level.findCheckpoint(this.player.getPos());
@@ -652,6 +707,9 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
                 currentTransition.teleport().from().transitionOut(currentTransition.teleport());
                 FabricDimensions.teleport(currentTransition.teleport().playerComponent().player, destination, target);
                 currentTransition.teleport().to().transitionIn(currentTransition.teleport());
+                if (currentTransition.teleport().to().wakesUpOnArrival()) {
+                    SPBRevamped.sendWakeUpPacket((ServerPlayerEntity) this.player);
+                }
 
                 currentTransition = null;
             }
@@ -765,21 +823,9 @@ public class PlayerComponent implements AutoSyncedComponent, ClientTickingCompon
                         return true;
                     }
 
-                    // Everyone falls into Level 0 with a camcorder. One they already carry comes along instead of
-                    // being stored with the overworld inventory, so there is only ever one.
-                    ItemStack camera = new ItemStack(ModItems.CAMERA);
-                    for (int i = 0; i < this.player.getInventory().size(); i++) {
-                        if (this.player.getInventory().getStack(i).isOf(ModItems.CAMERA)) {
-                            camera = this.player.getInventory().getStack(i).copy();
-                            break;
-                        }
-                    }
-                    this.player.getInventory().remove(stack -> stack.isOf(ModItems.CAMERA), -1, this.player.playerScreenHandler.getCraftingInput());
-
-                    this.savePlayerInventory();
+                    // Everyone falls into Level 0 with a camcorder and a walkie-talkie.
+                    this.enterBackroomsInventory();
                     this.sync();
-                    this.player.getInventory().clear();
-                    this.player.getInventory().insertStack(camera);
                     TeleportTarget target = new TeleportTarget(new Vec3d(1.5, 22, 1.5), Vec3d.ZERO, this.player.getYaw(), this.player.getPitch());
                     FabricDimensions.teleport(this.player, backrooms, target);
                     this.setDoingCutscene(true);

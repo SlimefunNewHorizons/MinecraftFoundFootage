@@ -1,0 +1,11 @@
+{
+  "type": "spb-revamped:fun",
+  "generator": {
+    "type": "spb-revamped:fun_chunk_generator",
+    "settings": "spb-revamped:level0",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "spb-revamped:fun"
+    }
+  }
+}
