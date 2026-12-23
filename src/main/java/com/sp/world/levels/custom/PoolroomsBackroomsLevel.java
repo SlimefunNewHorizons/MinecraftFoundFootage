@@ -11,6 +11,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.ArrayList;
@@ -127,5 +128,11 @@ public class PoolroomsBackroomsLevel extends BackroomsLevel {
     @Override
     public void transitionIn(CrossDimensionTeleport crossDimensionTeleport) {
 
+    }
+
+    // The great entrance room, the same in every world, seen from just inside its wall
+    @Override
+    public BlockPos vistaAnchor(long seed, boolean fromSouth) {
+        return new BlockPos(16, 22, fromSouth ? 7 : 25);
     }
 }

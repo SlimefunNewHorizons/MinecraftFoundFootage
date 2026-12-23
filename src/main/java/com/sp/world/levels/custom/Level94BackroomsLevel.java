@@ -127,7 +127,7 @@ public class Level94BackroomsLevel extends BackroomsLevel {
 
     // One of the special STOP signs that lead out
     @Override
-    public BlockPos vistaAnchor(long seed) {
+    public BlockPos vistaAnchor(long seed, boolean fromSouth) {
         return Level94Layout.getSpecialStopSign(0);
     }
 

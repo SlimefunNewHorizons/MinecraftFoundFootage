@@ -9,6 +9,7 @@ import com.sp.world.levels.BackroomsRoute;
 import com.sp.world.levels.RouteChain;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.util.math.BlockBox;
@@ -32,6 +33,9 @@ public class FunWorldBuilder {
      */
     public static final BlockPos MAZE_ORIGIN = new BlockPos(2000, 40, 2000);
     static final Piece VISTA_LIGHT = Piece.of("minecraft:light", "level=15");
+    // What closes a view, so the ones next to it do not show: the sky of its level, or the dark
+    private static final Piece VISTA_SKY = Piece.of("minecraft:blue_ice");
+    private static final Piece VISTA_DARK = Piece.of("minecraft:black_concrete");
 
     // Keeps a chunk loaded while its area is copied, for this many ticks after the last time it was asked for
     private static final ChunkTicketType<ChunkPos> BUILDING = ChunkTicketType.create("spb_fun_building",
@@ -85,8 +89,10 @@ public class FunWorldBuilder {
         for (int i = 0; i < levels.size(); i++) {
             BackroomsLevel level = BackroomsLevels.getById(levels.get(i)).orElseThrow();
             for (SlideColor color : SlideColor.values()) {
-                this.queueVista(world.getServer().getWorld(level.getWorldKey()), level.vistaAnchor(world.getSeed()),
-                        VistaPlanner.slots(color, levels.size()).get(i));
+                BlockPos slot = VistaPlanner.slots(color, levels.size()).get(i);
+                boolean north = slot.getZ() < SlidePath.tubeStart(color).getZ();
+                this.queueVista(world.getServer().getWorld(level.getWorldKey()), level.vistaAnchor(world.getSeed(), north), slot,
+                        north, level.rendersSky() ? VISTA_SKY : VISTA_DARK);
             }
         }
     }
@@ -114,19 +120,26 @@ public class FunWorldBuilder {
 
     // A copy of a piece of another level, read from its own dimension while the queue works through it, lit from
     // inside: the FUN dimension has no sky, so without lights the copy would be dark. It writes its whole box, air
-    // included, so it also wipes whatever view stood there before
-    private void queueVista(ServerWorld source, BlockPos anchor, BlockPos slot) {
+    // included, so it also wipes whatever view stood there before, and closes it with {@code end} but for the side of the tube
+    private void queueVista(ServerWorld source, BlockPos anchor, BlockPos slot, boolean northOfTube, Piece end) {
         BlockPos from = anchor.add(-VistaPlanner.SIZE_X / 2, -4, -VistaPlanner.SIZE_Z / 2);
         BlockPos.Mutable read = new BlockPos.Mutable();
+        int minZ = northOfTube ? -1 : 0, maxZ = northOfTube ? VistaPlanner.SIZE_Z - 1 : VistaPlanner.SIZE_Z;
         this.queue.addLayout(sink -> {
-            for (int dx = 0; dx < VistaPlanner.SIZE_X; dx++) {
-                for (int dz = 0; dz < VistaPlanner.SIZE_Z; dz++) {
+            for (int dx = -1; dx <= VistaPlanner.SIZE_X; dx++) {
+                for (int dz = minZ; dz <= maxZ; dz++) {
                     int x = slot.getX() + dx;
                     int z = slot.getZ() + dz;
                     if (!sink.contains(x, z)) continue;
-                    for (int dy = 0; dy < VistaPlanner.SIZE_Y; dy++) {
+                    boolean side = dx < 0 || dx == VistaPlanner.SIZE_X || dz < 0 || dz == VistaPlanner.SIZE_Z;
+                    for (int dy = -1; dy <= VistaPlanner.SIZE_Y; dy++) {
+                        if (side || dy < 0 || dy == VistaPlanner.SIZE_Y) {
+                            sink.set(x, slot.getY() + dy, z, end);
+                            continue;
+                        }
                         BlockState state = source.getBlockState(read.set(from.getX() + dx, from.getY() + dy, from.getZ() + dz));
-                        if (!state.isAir() && state.getFluidState().isEmpty() && !(state.getBlock() instanceof FallingBlock)) {
+                        // Purple wool only marks, under the floor, where the rooms of a level go
+                        if (!state.isAir() && state.getFluidState().isEmpty() && !(state.getBlock() instanceof FallingBlock) && !state.isOf(Blocks.PURPLE_WOOL)) {
                             sink.set(x, slot.getY() + dy, z, PieceStates.toPiece(state));
                         } else {
                             sink.set(x, slot.getY() + dy, z, dx % 6 == 3 && dz % 6 == 3 && (dy == 3 || dy == 9) ? VISTA_LIGHT : FunMazeLayout.AIR);
@@ -134,7 +147,7 @@ public class FunWorldBuilder {
                     }
                 }
             }
-        }, slot.getX(), slot.getZ(), slot.getX() + VistaPlanner.SIZE_X - 1, slot.getZ() + VistaPlanner.SIZE_Z - 1,
+        }, slot.getX() - 1, slot.getZ() + minZ, slot.getX() + VistaPlanner.SIZE_X, slot.getZ() + maxZ,
                 (x, z) -> loaded(source, x - slot.getX() + from.getX(), z - slot.getZ() + from.getZ()));
     }
 

@@ -57,6 +57,10 @@ public class VistaPlannerTest {
                     Vec3d toBox = new Vec3d(a.getCenter().getX() - mid.x, 0, a.getCenter().getZ() - mid.z);
                     assertTrue(toBox.length() >= 20 && toBox.length() <= 40, color + " " + n + " " + i);
                     assertTrue(toBox.normalize().dotProduct(stop.sideVector(ride)) > 0.9, "view on the window side");
+                    double drop = mid.y - (a.getMinY() + 4);
+                    assertTrue(drop >= 1.5 && drop <= 3.2, "eyes " + drop + " over the floor of the level");
+                    double near = Math.min(Math.abs(a.getMinZ() - mid.z), Math.abs(a.getMaxZ() + 1 - mid.z));
+                    assertTrue(near <= 6, "the view starts " + near + " blocks away");
                     for (int j = i + 1; j < n; j++) {
                         assertFalse(a.intersects(VistaPlanner.box(slots.get(j))), color + " " + n + " " + i + "/" + j);
                     }

@@ -22,8 +22,8 @@ public final class VistaPlanner {
      * At most one view per level still to come: the six levels of the route other than FUN.
      */
     public static final int MAX_STATIONS = 6;
-    // The near side of a view is 9 blocks off the tube's line: the tube never strays more than 2.5 from it
-    private static final double OFFSET = 9 + SIZE_Z / 2.0;
+    // The near side of a view is 5 blocks off the tube's line: the tube, 1.7 thick, never strays more than 2.5 from it
+    private static final double OFFSET = 5 + SIZE_Z / 2.0;
 
     private VistaPlanner() {}
 
@@ -50,7 +50,8 @@ public final class VistaPlanner {
 
     /**
      * The north west bottom corner of the view beside each stop of the ride with {@code stations} stops, in the
-     * order of the stops. Its floor sits 4 below the stop, so the copied level's floor is about at eye height minus 1.
+     * order of the stops. The copied level's floor, 4 up in the view, is 2 to 3
+     * blocks under the rider's eyes, as if standing in it.
      */
     public static List<BlockPos> slots(SlideColor color, int stations) {
         SlidePath.Ride ride = SlidePath.ride(color, stations);
@@ -58,7 +59,7 @@ public final class VistaPlanner {
         for (SlidePath.Stop stop : ride.stops()) {
             Vec3d mid = ride.points().get((stop.start() + stop.end()) / 2);
             Vec3d center = mid.add(stop.sideVector(ride).multiply(OFFSET));
-            slots.add(BlockPos.ofFloored(center.x - SIZE_X / 2.0, mid.y - 4, center.z - SIZE_Z / 2.0));
+            slots.add(BlockPos.ofFloored(center.x - SIZE_X / 2.0, mid.y - 6, center.z - SIZE_Z / 2.0));
         }
         return slots;
     }
