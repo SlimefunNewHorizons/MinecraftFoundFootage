@@ -23,16 +23,10 @@ public final class FunMazeLayout {
     private static final int CORRIDOR = -1;
     private static final String MOD = "spb-revamped:";
 
-    static final Piece AIR = Piece.of("minecraft:air");
-    static final Piece WALL = Piece.of(MOD + "fun_wallpaper");
-    static final Piece WAINSCOT = Piece.of(MOD + "fun_wainscot");
-    static final Piece BALLOON = Piece.of(MOD + "balloon_red");
-    static final Piece GARLAND = Piece.of(MOD + "garland", "facing=north");
-    static final Piece CEILING = Piece.of(MOD + "fun_ceiling");
-    static final Piece LIGHT = FunLobbyLayout.LIGHT;
-    static final Piece TABLE = Piece.of(MOD + "party_table");
+    static final Piece AIR = FunLobbyLayout.AIR;
+    static final Piece POST = Piece.of(MOD + "fun_post");
+    static final Piece TABLE = FunLobbyLayout.table(false, false);
     static final Piece SNACK = Piece.of(MOD + "snack_plate");
-    static final Piece CONFETTI = Piece.of(MOD + "confetti");
 
     /**
      * A door between a corridor cell and the cell of a room next to it.
@@ -399,33 +393,51 @@ public final class FunMazeLayout {
                 }
                 boolean tall = touching > 0 && halls == touching;
                 int top = (tall ? HALL_HEIGHT : CORRIDOR_HEIGHT) + 1;
-                sink.set(x, origin.getY(), z, FunLobbyLayout.floorTile(x, z));
+                // Tiles in the halls and in the safe rooms, carpet in the corridors
+                CellPos cell = new CellPos(bx / CELL, bz / CELL);
+                boolean tiled = tall || !wall && this.roomAt(cell).isPresent();
+                sink.set(x, origin.getY(), z, tiled ? FunLobbyLayout.floorTile(x, z) : FunLobbyLayout.CARPET);
                 boolean light = !wall && bx % CELL == CELL / 2 && bz % CELL == CELL / 2 && ((bx / CELL) + (bz / CELL)) % 3 == 0;
-                sink.set(x, origin.getY() + top, z, light ? LIGHT : CEILING);
-                // Where two lines of wall meet stands a painted column, like the ones of the lobby
+                sink.set(x, origin.getY() + top, z, light ? FunLobbyLayout.LIGHT : FunLobbyLayout.CEILING);
+                // Where two lines of wall meet stands a post
                 boolean post = bx % CELL == 0 && bz % CELL == 0;
                 for (int y = 1; y < top; y++) {
-                    sink.set(x, origin.getY() + y, z, !wall ? AIR : post ? FunLobbyLayout.pillar(bx / CELL + 3 * (bz / CELL)) : y == 1 ? WAINSCOT : WALL);
+                    sink.set(x, origin.getY() + y, z, !wall ? AIR : post && y < top - 1 ? POST : FunLobbyLayout.wall(x, y, z, top - 1));
                 }
                 if (halls > 0 && !tall) {
-                    for (int y = top + 1; y <= HALL_HEIGHT + 1; y++) sink.set(x, origin.getY() + y, z, WALL);
+                    for (int y = top + 1; y <= HALL_HEIGHT + 1; y++) {
+                        sink.set(x, origin.getY() + y, z, y == HALL_HEIGHT ? FunLobbyLayout.FRIEZE : FunLobbyLayout.WALL);
+                    }
                 }
-                if (!wall && Math.floorMod(x * 31 + z * 17 + (int) this.seed, 23) == 0) {
-                    sink.set(x, origin.getY() + 1, z, CONFETTI);
+                if (wall) continue;
+                int strewn = FunLobbyLayout.strewn(x + (int) this.seed, z, 46);
+                if (strewn < 2) sink.set(x, origin.getY() + 1, z, FunLobbyLayout.CONFETTI);
+                if (strewn == 5 && !light) sink.set(x, origin.getY() + top - 1, z, FunLobbyLayout.STREAMER);
+                // Left behind in the corners where two walls meet: a balloon, or in the safe rooms something better
+                if (bx % CELL == 1 && bz % CELL == 1 && this.isWall(bx - 1, bz) && this.isWall(bx, bz - 1)) {
+                    if (this.roomAt(cell).isPresent()) {
+                        sink.set(x, origin.getY() + 1, z, strewn % 2 == 0 ? FunLobbyLayout.arcade("south") : FunLobbyLayout.present(strewn));
+                    } else if (strewn % 3 == 0) {
+                        sink.set(x, origin.getY() + 1, z, FunLobbyLayout.balloon(strewn / 3));
+                    }
                 }
             }
         }
-        // The halls: a party table or a balloon in a corner of each cell (never in the middle, where players
-        // appear and coins float), garlands hanging from the high ceiling
+        // The halls: a party table with a cake or a present, or a bunch of balloons, in a corner of each cell (never in
+        // the middle, where players appear and coins float), bunting hanging from the high ceiling
         for (int cx = 0; cx < this.cells; cx++) {
             for (int cz = 0; cz < this.cells; cz++) {
                 if (!this.hall[cx][cz]) continue;
                 int x = origin.getX() + cx * CELL + 1, z = origin.getZ() + cz * CELL + 1;
                 // Each block checked on its own: the build queue writes one 16x16 area at a time
-                if (sink.contains(x, z)) sink.set(x, origin.getY() + 1, z, (cx + cz) % 2 == 0 ? TABLE : BALLOON);
+                if (sink.contains(x, z)) {
+                    boolean table = (cx + cz) % 2 == 0;
+                    sink.set(x, origin.getY() + 1, z, table ? TABLE : FunLobbyLayout.BALLOONS);
+                    if (table) sink.set(x, origin.getY() + 2, z, cx % 2 == 0 ? FunLobbyLayout.CAKE : FunLobbyLayout.present(cx + cz));
+                }
                 for (int k = 1; k < CELL; k++) {
                     if (sink.contains(origin.getX() + cx * CELL + k, origin.getZ() + cz * CELL + CELL / 2)) {
-                        sink.set(origin.getX() + cx * CELL + k, origin.getY() + HALL_HEIGHT, origin.getZ() + cz * CELL + CELL / 2, GARLAND);
+                        sink.set(origin.getX() + cx * CELL + k, origin.getY() + HALL_HEIGHT, origin.getZ() + cz * CELL + CELL / 2, FunLobbyLayout.garland("north"));
                     }
                 }
             }
@@ -437,6 +449,10 @@ public final class FunMazeLayout {
         }
         for (CellPos snack : this.snackSpots) {
             BlockPos center = blockCenter(snack, origin);
+            for (int side = -1; side <= 1; side += 2) {
+                if (!sink.contains(center.getX() + side, center.getZ())) continue;
+                sink.set(center.getX() + side, center.getY(), center.getZ(), FunLobbyLayout.chair(snack.x() + side, side < 0 ? "east" : "west"));
+            }
             if (!sink.contains(center.getX(), center.getZ())) continue;
             sink.set(center.getX(), center.getY(), center.getZ(), TABLE);
             sink.set(center.getX(), center.getY() + 1, center.getZ(), SNACK);

@@ -108,28 +108,56 @@ public class FunLobbyLayoutTest {
     }
 
     @Test
-    @DisplayName("A checkered tile floor and white walls with painted columns, none behind the arch of a slide")
+    @DisplayName("A tiled dance floor on dark carpet, candy striped columns, none in the way of a slide")
     void partyPlace() {
         Map<BlockPos, Piece> blocks = written();
-        int floor = FunLobbyLayout.FLOOR_Y, wall = -FunLobbyLayout.SIZE / 2 - 1;
+        int floor = FunLobbyLayout.FLOOR_Y, north = -FunLobbyLayout.SIZE / 2;
         assertEquals(Piece.of("spb-revamped:fun_tile_white"), blocks.get(new BlockPos(0, floor, 0)));
         assertEquals(Piece.of("spb-revamped:fun_tile_yellow"), blocks.get(new BlockPos(1, floor, 0)));
         assertEquals(Piece.of("spb-revamped:fun_tile_blue"), blocks.get(new BlockPos(0, floor, 1)));
-        assertEquals(FunLobbyLayout.pillar(1), blocks.get(new BlockPos(8, floor + 9, wall)), "column between two slides");
-        assertNotEquals(FunLobbyLayout.pillar(0), blocks.get(new BlockPos(0, floor + 9, wall)), "no column over the blue slide");
+        assertEquals(Piece.of("spb-revamped:fun_carpet"), blocks.get(new BlockPos(20, floor, 20)));
+        assertEquals("spb-revamped:party_pillar", blocks.get(new BlockPos(8, floor + 9, north)).id(), "column between two slides");
+        for (int x = -3; x <= 3; x++) {
+            for (int y = 3; y <= 5; y++) {
+                Piece at = blocks.getOrDefault(new BlockPos(x, floor + y, north), FunLobbyLayout.AIR);
+                assertTrue(at.equals(FunLobbyLayout.AIR) || Math.abs(x) > 1, "in the way of the blue slide: " + at + " at " + x + ", " + y);
+            }
+        }
     }
 
     @Test
-    @DisplayName("Walls have a skirting board along the floor")
+    @DisplayName("Every pillar and curtain has a foot and a head, and every table is joined to its neighbours only")
+    void piecesFitTogether() {
+        Map<BlockPos, Piece> blocks = written();
+        for (Map.Entry<BlockPos, Piece> e : blocks.entrySet()) {
+            Piece piece = e.getValue(), above = blocks.get(e.getKey().up()), below = blocks.get(e.getKey().down());
+            if (piece.id().endsWith("party_pillar") || piece.id().endsWith("party_curtain")) {
+                boolean on = below != null && below.id().equals(piece.id()), under = above != null && above.id().equals(piece.id());
+                String part = !on ? "bottom" : !under ? "top" : "middle";
+                assertTrue(piece.properties().contains("part=" + part), piece + " at " + e.getKey());
+            } else if (piece.id().endsWith("party_table")) {
+                for (int side = -1; side <= 1; side += 2) {
+                    Piece next = blocks.get(e.getKey().south(side));
+                    boolean joined = next != null && next.id().equals(piece.id());
+                    assertTrue(piece.properties().contains((side < 0 ? "north=" : "south=") + joined), piece + " at " + e.getKey());
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Walls have a wainscot along the floor and a frieze under the ceiling")
     void wainscot() {
         Map<BlockPos, Piece> blocks = written();
         BlockPos wall = new BlockPos(FunLobbyLayout.SIZE / 2, FunLobbyLayout.FLOOR_Y + 1, 5);
         assertEquals(Piece.of("spb-revamped:fun_wainscot"), blocks.get(wall));
-        assertEquals(Piece.of("spb-revamped:fun_wallpaper"), blocks.get(wall.up()));
+        assertEquals(Piece.of("spb-revamped:fun_wallpaper"), blocks.get(wall.up(3)));
+        assertEquals(Piece.of("spb-revamped:fun_frieze"), blocks.get(wall.up(FunLobbyLayout.HEIGHT - 1)));
+        assertTrue(blocks.containsValue(Piece.of("spb-revamped:fun_smile")), "a smile somewhere");
     }
 
     @Test
-    @DisplayName("Each slide is a striped arch with steps up to a dark round mouth and a tunnel behind")
+    @DisplayName("Each slide is a plastic panel with steps up to a dark round mouth and a tunnel behind")
     void entranceLooksLikeASlide() {
         Map<BlockPos, Piece> blocks = written();
         for (Map.Entry<SlideColor, BlockPos> e : FunLobbyLayout.slideEntrances().entrySet()) {
@@ -144,7 +172,7 @@ public class FunLobbyLayoutTest {
             assertEquals(stair, blocks.get(mouth.add(0, -1, 1)), "second step");
             assertEquals(FunLobbyLayout.AIR, blocks.getOrDefault(mouth.add(0, 0, 1), FunLobbyLayout.AIR), "room on the top step");
             assertEquals(FunLobbyLayout.chutePiece(e.getKey()), blocks.get(mouth.add(0, 0, -3)), "chute in the tunnel");
-            assertTrue(blocks.containsValue(FunLobbyLayout.stripePiece(e.getKey())), "stripes");
+            assertEquals(FunLobbyLayout.plastic(e.getKey()), blocks.get(mouth.add(2, 1, 0)), "panel");
             // The mouth is round: one ring block in the middle of the opening, and nothing square around it
             BlockPos ring = mouth.up();
             for (int dx = -1; dx <= 1; dx++) {

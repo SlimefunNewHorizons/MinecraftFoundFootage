@@ -11,10 +11,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The FUN lobby: a big children's party hall to rest in before the real level: white walls with painted columns, a
- * checkered tile floor, bunting across the ceiling. A stage in the middle with the main partygoer, long banquet
- * tables, a ball pit in one corner, columns hung with balloons, and the three slide entrances on the north wall:
- * striped arches with steps up to a dark round mouth.
+ * The FUN lobby: a big children's party hall to rest in before the real level. Papered walls between a wainscot and a
+ * painted frieze, candy striped columns, the carpet of an old arcade with a dance floor of polished tiles in the
+ * middle. On it a stage with its curtain and the main partygoer; around it long banquet tables laid for guests that
+ * never came, arcade machines still playing, a ball pit in one corner, piles of presents in the others. The three
+ * slides open in the north wall: steps up to a round mouth with lights all round.
  * The room is {@link #SIZE} wide, centered on x = z = 0, with its floor at {@link #FLOOR_Y}.
  */
 public final class FunLobbyLayout {
@@ -31,29 +32,31 @@ public final class FunLobbyLayout {
     static final Piece TILE_WHITE = Piece.of(MOD + "fun_tile_white");
     static final Piece TILE_YELLOW = Piece.of(MOD + "fun_tile_yellow");
     static final Piece TILE_BLUE = Piece.of(MOD + "fun_tile_blue");
+    static final Piece CARPET = Piece.of(MOD + "fun_carpet");
     static final Piece WALL = Piece.of(MOD + "fun_wallpaper");
+    static final Piece SMILE = Piece.of(MOD + "fun_smile");
     static final Piece WAINSCOT = Piece.of(MOD + "fun_wainscot");
+    static final Piece FRIEZE = Piece.of(MOD + "fun_frieze");
     static final Piece CEILING = Piece.of(MOD + "fun_ceiling");
     static final Piece LIGHT = Piece.of(MOD + "fun_light");
-    // The painted columns that break up the white walls
-    static final Piece[] PILLARS = {Piece.of("minecraft:green_concrete"), Piece.of("minecraft:blue_concrete"), Piece.of("minecraft:yellow_concrete"),
-            Piece.of("minecraft:red_concrete")};
-    // A painted column every so many blocks along a wall
-    private static final int PILLAR_EVERY = 8;
-    static final Piece TABLE = Piece.of(MOD + "party_table");
-    static final Piece CAKE = Piece.of("minecraft:cake");
-    static final Piece CANDLE_CAKE = Piece.of("minecraft:candle_cake", "lit=true");
+    static final Piece CAKE = Piece.of(MOD + "party_cake");
+    static final Piece SETTING = Piece.of(MOD + "party_setting");
     static final Piece CONFETTI = Piece.of(MOD + "confetti");
-    static final Piece[] BALLOONS = {Piece.of(MOD + "balloon_red"), Piece.of(MOD + "balloon_blue"), Piece.of(MOD + "balloon_yellow")};
-    static final Piece GARLAND_X = Piece.of(MOD + "garland", "facing=north");
-    static final Piece GARLAND_Z = Piece.of(MOD + "garland", "facing=east");
-    static final Piece STAGE = Piece.of("minecraft:dark_oak_planks");
-    static final Piece CURTAIN = Piece.of("minecraft:red_wool");
-    // Presents on the tables and the balls of the pit: faded colours
-    static final Piece[] DULL = {Piece.of("minecraft:red_terracotta"), Piece.of("minecraft:yellow_terracotta"), Piece.of("minecraft:cyan_terracotta"),
-            Piece.of("minecraft:light_blue_terracotta"), Piece.of("minecraft:lime_terracotta")};
+    static final Piece BALLOONS = Piece.of(MOD + "balloon_bunch");
+    static final Piece STREAMER = Piece.of(MOD + "streamer");
+    static final Piece STAGE = Piece.of(MOD + "party_stage");
+    static final Piece SIGN = Piece.of(MOD + "fun_sign", "facing=south");
+    static final Piece BALLS = Piece.of(MOD + "ball_pit");
+    static final Piece BALL_PIT_RIM = Piece.of(MOD + "ball_pit_rim");
+    private static final Piece DARK = Piece.of("minecraft:black_concrete");
+    // A column against the wall every so many blocks
+    private static final int PILLAR_EVERY = 8;
+    // The rows of banquet tables, and where each of the three tables of a row begins
     private static final int[] TABLE_ROWS = {-18, -12, 12, 18};
+    private static final int[] TABLE_STARTS = {-14, -3, 8};
+    private static final int TABLE_LENGTH = 7;
     private static final int[][] COLUMNS = {{-9, -9}, {9, -9}, {-9, 9}, {9, 9}};
+    private static final int CURTAIN_HEIGHT = 5;
 
     private FunLobbyLayout() {}
 
@@ -74,8 +77,8 @@ public final class FunLobbyLayout {
     public static List<BlockPos> tables() {
         List<BlockPos> tables = new ArrayList<>();
         for (int x : TABLE_ROWS) {
-            for (int z = -14; z <= 14; z++) {
-                tables.add(new BlockPos(x, FLOOR_Y + 1, z));
+            for (int start : TABLE_STARTS) {
+                for (int i = 0; i < TABLE_LENGTH; i++) tables.add(new BlockPos(x, FLOOR_Y + 1, start + i));
             }
         }
         return tables;
@@ -128,19 +131,70 @@ public final class FunLobbyLayout {
     }
 
     /**
-     * The floor tile of a column, in the lobby and in the maze: a checker of white with yellow and blue, each
-     * colour running in diagonals.
+     * The tile of a column, in the lobby and in the maze: a checker of cream with ochre and blue, each colour running
+     * in diagonals.
      */
     public static Piece floorTile(int x, int z) {
         if (Math.floorMod(x + z, 2) == 0) return TILE_WHITE;
         return Math.floorMod(x - z, 4) == 1 ? TILE_YELLOW : TILE_BLUE;
     }
 
+    // Tiles on the dance floor, down the aisle from the door and in front of the slides; carpet everywhere else
+    private static Piece floor(int x, int z) {
+        boolean tiled = Math.abs(x) <= 10 && Math.abs(z) <= 10 || Math.abs(x) <= 2 || z <= -HALF + 4 && Math.abs(x) <= 17;
+        return tiled ? floorTile(x, z) : CARPET;
+    }
+
     /**
-     * The painted column number {@code n} along a wall: green, blue, yellow, red, and round again.
+     * One of {@code count} looks for a column of blocks, always the same one: decoration that seems strewn about.
      */
-    public static Piece pillar(int n) {
-        return PILLARS[Math.floorMod(n, PILLARS.length)];
+    static int strewn(int x, int z, int count) {
+        return Math.floorMod((x * 734287 + z * 912931) ^ (x * z * 31), count);
+    }
+
+    /**
+     * The block of a wall {@code y} above the floor, in a room {@code height} high.
+     */
+    static Piece wall(int x, int y, int z, int height) {
+        if (y == 1) return WAINSCOT;
+        if (y == height) return FRIEZE;
+        return y == 2 && strewn(x, z, 19) == 0 ? SMILE : WALL;
+    }
+
+    static Piece present(int n) {
+        return Piece.of(MOD + "present_" + colorName(SlideColor.values()[Math.floorMod(n, 3)]));
+    }
+
+    static Piece balloon(int n) {
+        return Piece.of(MOD + "balloon_" + colorName(SlideColor.values()[Math.floorMod(n, 3)]));
+    }
+
+    static Piece chair(int n, String facing) {
+        return Piece.of(MOD + "party_chair_" + colorName(SlideColor.values()[Math.floorMod(n, 3)]), "facing=" + facing);
+    }
+
+    static Piece arcade(String facing) {
+        return Piece.of(MOD + "arcade_cabinet", "facing=" + facing);
+    }
+
+    /**
+     * A banquet table, joined or not to the ones north and south of it.
+     */
+    static Piece table(boolean north, boolean south) {
+        return Piece.of(MOD + "party_table", "north=" + north + ",south=" + south);
+    }
+
+    static Piece garland(String facing) {
+        return Piece.of(MOD + "garland", "facing=" + facing);
+    }
+
+    // Block y of something height blocks tall that has a foot and a head of its own
+    private static String part(int y, int height) {
+        return "part=" + (y == 1 ? "bottom" : y == height ? "top" : "middle");
+    }
+
+    private static void writePillar(Sink sink, int x, int z, int height) {
+        for (int y = 1; y <= height; y++) put(sink, x, FLOOR_Y + y, z, Piece.of(MOD + "party_pillar", part(y, height)));
     }
 
     /**
@@ -156,14 +210,11 @@ public final class FunLobbyLayout {
             for (int z = -HALF - 1; z <= HALF; z++) {
                 if (!sink.contains(x, z)) continue;
                 boolean wall = x == -HALF - 1 || x == HALF || z == -HALF - 1 || z == HALF;
-                sink.set(x, FLOOR_Y, z, floorTile(x, z));
+                sink.set(x, FLOOR_Y, z, floor(x, z));
                 // Few lights, far apart: the corners stay dim
-                sink.set(x, top, z, wall || Math.floorMod(x, 9) != 0 || Math.floorMod(z, 9) != 0 ? CEILING : LIGHT);
-                // White walls with a painted column every few blocks, never behind the arch of a slide
-                int along = z == -HALF - 1 || z == HALF ? x : z;
-                boolean pillar = wall && Math.floorMod(along, PILLAR_EVERY) == 0 && !(z == NORTH_WALL_Z && behindArch(x));
-                for (int y = FLOOR_Y + 1; y < top; y++) {
-                    sink.set(x, y, z, !wall ? AIR : pillar ? pillar(Math.floorDiv(along, PILLAR_EVERY)) : y == FLOOR_Y + 1 ? WAINSCOT : WALL);
+                sink.set(x, top, z, !wall && light(x, z) ? LIGHT : CEILING);
+                for (int y = 1; y <= HEIGHT; y++) {
+                    sink.set(x, FLOOR_Y + y, z, wall ? wall(x, y, z, HEIGHT) : AIR);
                 }
             }
         }
@@ -172,12 +223,18 @@ public final class FunLobbyLayout {
         writeStage(sink);
         writeTables(sink);
         writeBallPit(sink);
-        writeColumns(sink, top);
+        writeColumns(sink);
+        writeCorners(sink);
         writeEntrances(sink);
     }
 
-    // Whether a column of the north wall is covered by the arch of a slide
-    private static boolean behindArch(int x) {
+    // Between the lines of the columns and of the bunting, so nothing hangs or stands in the light
+    private static boolean light(int x, int z) {
+        return Math.floorMod(x, 9) == 4 && Math.floorMod(z, 9) == 4;
+    }
+
+    // Whether a column in front of the north wall would stand in the way of a slide
+    private static boolean atSlide(int x) {
         return slideEntrances().values().stream().anyMatch(mouth -> Math.abs(x - mouth.getX()) <= 3);
     }
 
@@ -185,78 +242,111 @@ public final class FunLobbyLayout {
         if (sink.contains(x, z)) sink.set(x, y, z, piece);
     }
 
-    // Confetti all over the floor, garlands along the walls and across the ceiling, balloons in the corners
+    // Confetti here and there, bunting across the ceiling and between the columns, streamers hanging over it all
     private static void decorate(Sink sink, int top) {
         List<BlockPos> clear = new ArrayList<>(partygoerSpots());
         clear.add(spawn());
         for (int x = -HALF; x < HALF; x++) {
             for (int z = -HALF; z < HALF; z++) {
                 if (!sink.contains(x, z)) continue;
-                BlockPos at = new BlockPos(x, FLOOR_Y + 1, z);
-                if (!clear.contains(at) && Math.floorMod(x * 734287 + z * 912931, 9) < 5) {
+                boolean dance = Math.abs(x) <= 10 && Math.abs(z) <= 10;
+                if (!clear.contains(new BlockPos(x, FLOOR_Y + 1, z)) && strewn(x, z, dance ? 5 : 14) == 0) {
                     sink.set(x, FLOOR_Y + 1, z, CONFETTI);
                 }
-                if (z == -HALF || z == HALF - 1 || z == 0) {
-                    sink.set(x, top - 1, z, GARLAND_X);
-                } else if (x == -HALF || x == HALF - 1 || x == 0) {
-                    sink.set(x, top - 1, z, GARLAND_Z);
+                if (z == 0 || Math.abs(z) == 9 || Math.abs(z) == 18) {
+                    sink.set(x, top - 1, z, garland("north"));
+                } else if (x == 0 || Math.abs(x) == 9 || Math.abs(x) == 18) {
+                    sink.set(x, top - 1, z, garland("east"));
+                } else if (!light(x, z) && strewn(x + 7, z, 17) == 0) {
+                    sink.set(x, top - 1, z, STREAMER);
                 }
-            }
-        }
-        // A bunch of balloons in every corner but the ball pit's
-        for (int[] corner : new int[][]{{-HALF, -HALF}, {HALF - 1, -HALF}, {HALF - 1, HALF - 1}}) {
-            for (int i = 0; i < 3; i++) {
-                put(sink, corner[0] + (corner[0] < 0 ? i : -i), FLOOR_Y + 1, corner[1], BALLOONS[i]);
             }
         }
     }
 
-    // A wooden stage with a red curtain behind it
+    // A stage of boards with lights along its edge, a velvet curtain between two columns behind it, and the sign over it
     private static void writeStage(Sink sink) {
         BlockBox stage = stage();
+        int back = stage.getMinZ() - 1;
         for (int x = stage.getMinX(); x <= stage.getMaxX(); x++) {
             for (int z = stage.getMinZ(); z <= stage.getMaxZ(); z++) {
                 put(sink, x, FLOOR_Y + 1, z, STAGE);
                 put(sink, x, FLOOR_Y + 2, z, AIR);
             }
-            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 4; y++) {
-                put(sink, x, y, stage.getMinZ() - 1, CURTAIN);
+            for (int y = 1; y <= CURTAIN_HEIGHT; y++) {
+                put(sink, x, FLOOR_Y + y, back, Piece.of(MOD + "party_curtain", "axis=x," + part(y, CURTAIN_HEIGHT)));
+            }
+        }
+        writePillar(sink, stage.getMinX() - 1, back, CURTAIN_HEIGHT);
+        writePillar(sink, stage.getMaxX() + 1, back, CURTAIN_HEIGHT);
+        put(sink, 0, FLOOR_Y + CURTAIN_HEIGHT + 1, back, SIGN);
+        put(sink, stage.getMinX(), FLOOR_Y + 2, stage.getMinZ(), BALLOONS);
+        put(sink, stage.getMaxX(), FLOOR_Y + 2, stage.getMinZ(), BALLOONS);
+        put(sink, stage.getMinX() + 1, FLOOR_Y + 2, stage.getMinZ(), present(0));
+        put(sink, stage.getMaxX() - 1, FLOOR_Y + 2, stage.getMinZ(), present(2));
+    }
+
+    // Banquet tables laid for a party: a cake in the middle, a present at each end, a chair in front of every plate
+    private static void writeTables(Sink sink) {
+        List<BlockPos> tables = tables();
+        for (int n = 0; n < tables.size(); n++) {
+            BlockPos t = tables.get(n);
+            int i = n % TABLE_LENGTH;
+            put(sink, t.getX(), t.getY(), t.getZ(), table(i > 0, i < TABLE_LENGTH - 1));
+            Piece on = i == TABLE_LENGTH / 2 ? CAKE : i % 2 == 1 ? SETTING : i == 0 || i == TABLE_LENGTH - 1 ? present(n) : AIR;
+            put(sink, t.getX(), t.getY() + 1, t.getZ(), on);
+            if (i % 2 == 1) {
+                put(sink, t.getX() - 1, t.getY(), t.getZ(), chair(n, "east"));
+                put(sink, t.getX() + 1, t.getY(), t.getZ(), chair(n + 1, "west"));
             }
         }
     }
 
-    // Long banquet tables: a cake on every third, a present on every fifth
-    private static void writeTables(Sink sink) {
-        List<BlockPos> tables = tables();
-        for (int i = 0; i < tables.size(); i++) {
-            BlockPos t = tables.get(i);
-            put(sink, t.getX(), t.getY(), t.getZ(), TABLE);
-            Piece on = i % 5 == 0 ? DULL[i % DULL.length] : i % 3 == 0 ? (i % 2 == 0 ? CANDLE_CAKE : CAKE) : AIR;
-            put(sink, t.getX(), t.getY() + 1, t.getZ(), on);
-        }
-    }
-
-    // A ball pit: a low rim, filled with faded coloured balls
+    // A ball pit inside a wall of cushions
     private static void writeBallPit(Sink sink) {
         BlockBox pit = ballPit();
         for (int x = pit.getMinX(); x <= pit.getMaxX(); x++) {
             for (int z = pit.getMinZ(); z <= pit.getMaxZ(); z++) {
                 boolean rim = x == pit.getMinX() || x == pit.getMaxX() || z == pit.getMinZ() || z == pit.getMaxZ();
-                put(sink, x, FLOOR_Y + 1, z, rim ? PILLARS[1] : DULL[Math.floorMod(x * 31 + z * 17, DULL.length)]);
+                put(sink, x, FLOOR_Y + 1, z, rim ? BALL_PIT_RIM : BALLS);
             }
         }
     }
 
-    // Four columns from the floor to the ceiling, each painted its own colour, a bunch of balloons at the foot of each
-    private static void writeColumns(Sink sink, int top) {
-        for (int k = 0; k < COLUMNS.length; k++) {
-            int[] c = COLUMNS[k];
-            for (int y = FLOOR_Y + 1; y < top; y++) {
-                put(sink, c[0], y, c[1], pillar(k));
+    // Candy striped columns from the floor to the ceiling: four round the dance floor, with balloons at their feet, and
+    // one against the walls every few blocks
+    private static void writeColumns(Sink sink) {
+        for (int[] c : COLUMNS) {
+            writePillar(sink, c[0], c[1], HEIGHT);
+            put(sink, c[0] + Integer.signum(c[0]), FLOOR_Y + 1, c[1], BALLOONS);
+            put(sink, c[0], FLOOR_Y + 1, c[1] + Integer.signum(c[1]), balloon(c[0] + c[1]));
+        }
+        BlockBox pit = ballPit();
+        for (int k = -3; k <= 3; k++) {
+            int at = k * PILLAR_EVERY;
+            for (int[] foot : new int[][]{{at, -HALF}, {at, HALF - 1}, {-HALF, at}, {HALF - 1, at}}) {
+                if (foot[1] == -HALF && atSlide(foot[0]) || pit.contains(foot[0], FLOOR_Y + 1, foot[1])) continue;
+                writePillar(sink, foot[0], foot[1], HEIGHT);
             }
+        }
+    }
+
+    // Arcade machines along the side walls, between the columns, and a pile of presents with balloons in every corner but
+    // the ball pit's
+    private static void writeCorners(Sink sink) {
+        for (int z = -14; z <= 14; z += 2) {
+            if (Math.floorMod(z, PILLAR_EVERY) == 0) continue;
+            put(sink, -HALF, FLOOR_Y + 1, z, arcade("east"));
+            put(sink, HALF - 1, FLOOR_Y + 1, z, arcade("west"));
+        }
+        for (int[] corner : new int[][]{{-HALF, -HALF}, {HALF - 1, -HALF}, {HALF - 1, HALF - 1}}) {
+            int dx = -Integer.signum(corner[0]), dz = -Integer.signum(corner[1]);
             for (int i = 0; i < 3; i++) {
-                put(sink, c[0] + (i - 1), FLOOR_Y + 1, c[1] + (c[1] < 0 ? -1 : 1), BALLOONS[i]);
+                for (int j = 0; j < 3 - i; j++) {
+                    put(sink, corner[0] + i * dx, FLOOR_Y + 1, corner[1] + j * dz, i + j == 2 ? balloon(i) : present(i + 2 * j));
+                }
             }
+            put(sink, corner[0], FLOOR_Y + 2, corner[1], BALLOONS);
         }
     }
 
@@ -266,12 +356,12 @@ public final class FunLobbyLayout {
         }
     }
 
-    // A striped plastic arch with a sign, plastic stairs with rails up to a round mouth (walked up: there is no
-    // jumping in the Backrooms), and a dark tunnel behind it with the chute of the slide along its floor
+    // Plastic stairs with rails up to a round mouth (walked up: there is no jumping in the Backrooms) in a panel of the
+    // same plastic, and behind it a dark tunnel with a round tube, like the one the ride goes on in
     private static void writeEntrance(Sink sink, BlockPos mouth, SlideColor color) {
         int cx = mouth.getX();
         int w = NORTH_WALL_Z;
-        Piece solid = entrancePiece(color), stripe = stripePiece(color), step = stairs(color, "north", "bottom");
+        Piece solid = plastic(color), step = stairs(color, "north", "bottom");
         for (int x = cx - 1; x <= cx + 1; x++) {
             put(sink, x, FLOOR_Y + 1, w + 2, step);
             put(sink, x, FLOOR_Y + 2, w + 2, AIR);
@@ -280,36 +370,31 @@ public final class FunLobbyLayout {
             put(sink, x, FLOOR_Y + 2, w + 1, step);
             put(sink, x, FLOOR_Y + 3, w + 1, AIR);
         }
-        // Rails on both sides of the stairs, as high as the step beside them and one more
-        for (int x : new int[]{cx - 2, cx + 2}) {
-            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 2; y++) {
-                put(sink, x, y, w + 2, solid);
-            }
-            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++) {
-                put(sink, x, y, w + 1, solid);
-            }
+        // Rails on both sides of the stairs, balloons beside them
+        for (int side : new int[]{-1, 1}) {
+            put(sink, cx + 2 * side, FLOOR_Y + 1, w + 2, solid);
+            put(sink, cx + 2 * side, FLOOR_Y + 1, w + 1, solid);
+            put(sink, cx + 2 * side, FLOOR_Y + 2, w + 1, solid);
+            put(sink, cx + 3 * side, FLOOR_Y + 1, w + 1, BALLOONS);
         }
-        // The arch on the face of the wall, the sign above, and the mouth in it: a square opening closed down to a
-        // round hole by the ring that the block in its middle draws
+        // The panel in the wall, its top corners off, and the mouth in it: a square opening closed down to a round hole
+        // by the ring that the block in its middle draws
         for (int x = cx - 3; x <= cx + 3; x++) {
-            for (int y = FLOOR_Y + 2; y <= FLOOR_Y + 7; y++) {
+            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 7; y++) {
                 boolean opening = Math.abs(x - cx) <= 1 && y >= FLOOR_Y + 3 && y <= FLOOR_Y + 5;
                 if (opening) {
                     put(sink, x, y, w, x == cx && y == FLOOR_Y + 4 ? mouthPiece(color) : AIR);
-                } else {
-                    put(sink, x, y, w, Math.floorMod(x + y, 2) == 0 ? solid : stripe);
+                } else if (Math.abs(x - cx) < 3 || y < FLOOR_Y + 7) {
+                    put(sink, x, y, w, solid);
                 }
             }
         }
-        for (int x = cx - 1; x <= cx + 1; x++) {
-            put(sink, x, FLOOR_Y + 8, w, Piece.of("minecraft:" + color.name().toLowerCase() + "_glazed_terracotta"));
-        }
-        // The tunnel: dark, no lights, the chute down its middle
+        // The tunnel: no lights in it
         for (int z = w - TUNNEL - 1; z <= w - 1; z++) {
             for (int x = cx - 2; x <= cx + 2; x++) {
                 for (int y = FLOOR_Y + 2; y <= FLOOR_Y + 6; y++) {
                     boolean inside = Math.abs(x - cx) <= 1 && y >= FLOOR_Y + 3 && y <= FLOOR_Y + 5 && z >= w - TUNNEL;
-                    put(sink, x, y, z, inside ? AIR : solid);
+                    put(sink, x, y, z, inside ? AIR : DARK);
                 }
             }
             if (z >= w - TUNNEL) {
@@ -323,9 +408,9 @@ public final class FunLobbyLayout {
     }
 
     /**
-     * The moulded plastic of a slide, on its arch, its stairs and its tube.
+     * The moulded plastic of a slide, on its panel and its stairs.
      */
-    public static Piece entrancePiece(SlideColor color) {
+    public static Piece plastic(SlideColor color) {
         return Piece.of(MOD + "slide_plastic_" + colorName(color));
     }
 
@@ -341,16 +426,9 @@ public final class FunLobbyLayout {
     }
 
     /**
-     * The trough of the slide, running north into the tunnel.
+     * A stretch of the round tube behind the mouth, running north into the tunnel.
      */
     public static Piece chutePiece(SlideColor color) {
         return Piece.of(MOD + "slide_chute_" + colorName(color), "facing=north");
-    }
-
-    /**
-     * The second tone of a slide's stripes, on its arch and its tube.
-     */
-    public static Piece stripePiece(SlideColor color) {
-        return Piece.of("minecraft:" + color.name().toLowerCase() + "_terracotta");
     }
 }

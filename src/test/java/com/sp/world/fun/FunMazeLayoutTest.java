@@ -119,10 +119,19 @@ public class FunMazeLayoutTest {
         }
         assertTrue(sawHall && sawCorridor);
         assertEquals(Piece.of("spb-revamped:fun_wainscot"), blocks.get(origin.add(0, 1, 3)));
-        // A checkered tile floor, and a painted column where the walls meet
-        assertEquals(Piece.of("spb-revamped:fun_tile_white"), blocks.get(origin.add(2, 0, 2)));
-        assertNotEquals(Piece.of("spb-revamped:fun_tile_white"), blocks.get(origin.add(2, 0, 3)));
-        assertTrue(blocks.get(origin.add(6, 1, 6)).id().endsWith("_concrete"), "column: " + blocks.get(origin.add(6, 1, 6)));
+        // Tiles in the halls, carpet in the corridors, a post where the walls meet, and nothing in the middle of a cell
+        // but the snacks
+        for (int x = 0; x < maze.cellsPerSide(); x++) {
+            for (int z = 0; z < maze.cellsPerSide(); z++) {
+                CellPos c = new CellPos(x, z);
+                if (!maze.isCorridor(c)) continue;
+                BlockPos center = FunMazeLayout.blockCenter(c, origin);
+                assertEquals(!maze.isHall(c), Piece.of("spb-revamped:fun_carpet").equals(blocks.get(center.down())), "floor at " + c);
+                Piece middle = blocks.getOrDefault(center, FunMazeLayout.AIR);
+                assertTrue(middle.equals(FunMazeLayout.AIR) || middle.equals(FunLobbyLayout.CONFETTI), middle + " in the middle of " + c);
+            }
+        }
+        assertEquals(Piece.of("spb-revamped:fun_post"), blocks.get(origin.add(6, 1, 6)));
     }
 
     @Test
