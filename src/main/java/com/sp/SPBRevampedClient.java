@@ -130,6 +130,7 @@ public class SPBRevampedClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         RendererCompat.registerVeilDeferredPack();
+        com.sp.render.model.MeshModel.register();
         com.sp.render.slide.SlideTubeRenderer.register();
         HudRenderCallback.EVENT.register(new TitleText());
         HudRenderCallback.EVENT.register(new StaminaBar());
