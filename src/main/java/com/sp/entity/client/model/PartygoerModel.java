@@ -1,13 +1,14 @@
 package com.sp.entity.client.model;
 
 import com.sp.entity.custom.PartygoerEntity;
+import net.minecraft.client.gl.VertexBuffer;
 import net.minecraft.client.model.*;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.util.math.MatrixStack;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * The partygoer: a heavy figure over two and a half blocks tall, made of sculpted meshes ({@link PartygoerMesh})
@@ -58,6 +60,13 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
      * Draw the light body, for a partygoer far from the camera.
      */
     public boolean far;
+    /**
+     * Draw from the graphics card with this layer, instead of through the vertices handed to {@link #render}: far
+     * cheaper, but only for shaders that turn the normals too. Null to use the vertices.
+     */
+    @Nullable
+    public RenderLayer direct;
+    private final BoneBuffers buffers = new BoneBuffers();
 
     public PartygoerModel(ModelPart root) {
         super(RenderLayer::getEntityCutoutNoCull);
@@ -147,6 +156,14 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
 
     @Override
     public void render(MatrixStack matrices, VertexConsumer vertices, int light, int overlay, float red, float green, float blue, float alpha) {
+        if (this.direct != null) {
+            this.direct.startDrawing();
+            this.buffers.look(light, overlay, red, green, blue, alpha);
+            this.forEachBone(matrices, (quads, entry) -> this.buffers.draw(quads, entry.getPositionMatrix()));
+            VertexBuffer.unbind();
+            this.direct.endDrawing();
+            return;
+        }
         this.emit(matrices, (x, y, z, u, v, nx, ny, nz) ->
                 vertices.vertex(x, y, z, red, green, blue, alpha, u, v, overlay, light, nx, ny, nz));
     }
@@ -155,27 +172,31 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
      * Every face of the model in its current pose, in the space of {@code matrices} (blocks).
      */
     public void emit(MatrixStack matrices, QuadSink sink) {
+        Vector4f p = new Vector4f();
+        Vector3f n = new Vector3f();
+        this.forEachBone(matrices, (data, entry) -> {
+            for (int i = 0; i < data.length; i += 8) {
+                entry.getPositionMatrix().transform(p.set(data[i] / 16.0F, data[i + 1] / 16.0F, data[i + 2] / 16.0F, 1.0F));
+                entry.getNormalMatrix().transform(n.set(data[i + 5], data[i + 6], data[i + 7]));
+                sink.vertex(p.x(), p.y(), p.z(), data[i + 3], data[i + 4], n.x(), n.y(), n.z());
+            }
+        });
+    }
+
+    // The mesh of every visible bone and where its pose puts it
+    private void forEachBone(MatrixStack matrices, BiConsumer<float[], MatrixStack.Entry> draw) {
         matrices.push();
         this.root.rotate(matrices);
-        for (Bone bone : this.skeleton) this.emit(bone, matrices, sink);
+        for (Bone bone : this.skeleton) this.forEachBone(bone, matrices, draw);
         matrices.pop();
     }
 
-    private void emit(Bone bone, MatrixStack matrices, QuadSink sink) {
+    private void forEachBone(Bone bone, MatrixStack matrices, BiConsumer<float[], MatrixStack.Entry> draw) {
         if (!bone.part().visible) return;
         matrices.push();
         bone.part().rotate(matrices);
-        Matrix4f position = matrices.peek().getPositionMatrix();
-        Matrix3f normal = matrices.peek().getNormalMatrix();
-        float[] data = this.far ? bone.farQuads() : bone.quads();
-        Vector4f p = new Vector4f();
-        Vector3f n = new Vector3f();
-        for (int i = 0; i < data.length; i += 8) {
-            position.transform(p.set(data[i] / 16.0F, data[i + 1] / 16.0F, data[i + 2] / 16.0F, 1.0F));
-            normal.transform(n.set(data[i + 5], data[i + 6], data[i + 7]));
-            sink.vertex(p.x(), p.y(), p.z(), data[i + 3], data[i + 4], n.x(), n.y(), n.z());
-        }
-        for (Bone child : bone.children()) this.emit(child, matrices, sink);
+        draw.accept(this.far ? bone.farQuads() : bone.quads(), matrices.peek());
+        for (Bone child : bone.children()) this.forEachBone(child, matrices, draw);
         matrices.pop();
     }
 }
