@@ -25,6 +25,10 @@ final class PartygoerClip {
      * These two play by the way covered, a block for each second, so the feet stay where they step.
      */
     static final PartygoerClip WALK, RUN;
+    /**
+     * Under a door, by the blocks along {@link com.sp.world.fun.DoorPass}.
+     */
+    static final PartygoerClip DUCK;
     static final PartygoerClip GRAB;
 
     static {
@@ -32,6 +36,7 @@ final class PartygoerClip {
         STAND = new PartygoerClip(clips.getAsJsonObject("stand"));
         WALK = new PartygoerClip(clips.getAsJsonObject("walk"));
         RUN = new PartygoerClip(clips.getAsJsonObject("run"));
+        DUCK = new PartygoerClip(clips.getAsJsonObject("duck"));
         GRAB = new PartygoerClip(clips.getAsJsonObject("grab"));
     }
 

@@ -58,7 +58,7 @@ public class PartygoerMeshTest {
         int most = 0;
         // Holding the balloon and grabbing it draws a different right hand
         for (boolean grabbing : new boolean[]{false, true}) {
-            model.applyPose(PartygoerPose.next(null, new PartygoerPose.Input(PartygoerPose.State.CHASE, false, grabbing, 0, 0, 0, 0, 0)));
+            model.applyPose(PartygoerPose.next(null, new PartygoerPose.Input(PartygoerPose.State.CHASE, PartygoerPose.NO_DOOR, grabbing, 0, 0, 0, 0, 0)));
             int[] corners = {0};
             model.emit(new MatrixStack(), (x, y, z, u, v, nx, ny, nz) -> corners[0]++);
             most = Math.max(most, corners[0] / 4);
@@ -75,7 +75,7 @@ public class PartygoerMeshTest {
             for (boolean grabbing : new boolean[]{false, true}) {
                 PartygoerPose pose = null;
                 for (int tick = 0; tick < 400; tick++) {
-                    pose = PartygoerPose.next(pose, new PartygoerPose.Input(state, false, grabbing, tick, tick * 0.3F, 0.3F, 0, 0));
+                    pose = PartygoerPose.next(pose, new PartygoerPose.Input(state, PartygoerPose.NO_DOOR, grabbing, tick, tick * 0.3F, 0.3F, 0, 0));
                     if (tick % 5 != 0) continue;
                     model.applyPose(pose);
                     model.emit(new MatrixStack(), (x, y, z, u, v, nx, ny, nz) -> {

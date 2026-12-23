@@ -1,5 +1,6 @@
 package com.sp.entity.client.model;
 
+import com.sp.world.fun.DoorPass;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,13 +21,23 @@ public record PartygoerPose(Input in, float[] joints, float gait, float lean, fl
     public enum State { LOBBY, FROZEN, CHASE }
 
     /**
+     * {@link Input#door} away from any door.
+     */
+    public static final float NO_DOOR = DoorPass.SLOW;
+
+    /**
+     * @param door         how far it is through a door, as {@link DoorPass#along} counts it: from 0 on it bends down
      * @param limbAngle    blocks it has walked (see PartygoerEntity#updateLimbs)
      * @param limbDistance blocks it walks per tick
      * @param headYaw      degrees, as vanilla gives them
      * @param headPitch    degrees, as vanilla gives them
      */
-    public record Input(State state, boolean crouching, boolean grabbing, float age, float limbAngle, float limbDistance,
-                        float headYaw, float headPitch) {}
+    public record Input(State state, float door, boolean grabbing, float age, float limbAngle, float limbDistance,
+                        float headYaw, float headPitch) {
+        boolean ducking() {
+            return this.door >= 0;
+        }
+    }
 
     // Ticks to go from one state to another
     private static final float CHANGE_TICKS = 6.0F;
@@ -34,8 +45,7 @@ public record PartygoerPose(Input in, float[] joints, float gait, float lean, fl
     private static final float MISSED_TICKS = 2.0F;
     // Radians the jaw drops when wide open
     private static final float JAW_OPEN = 0.55F;
-    private static final int TORSO = PartygoerClip.joint("torso"), HEAD = PartygoerClip.joint("head"), JAW = PartygoerClip.joint("jaw"),
-            RIGHT_ARM = PartygoerClip.joint("right_arm"), LEFT_ARM = PartygoerClip.joint("left_arm"), BALLOONS = PartygoerClip.joint("balloons");
+    private static final int HEAD = PartygoerClip.joint("head"), JAW = PartygoerClip.joint("jaw"), BALLOONS = PartygoerClip.joint("balloons");
 
     public static PartygoerPose next(@Nullable PartygoerPose previous, Input in) {
         if (in.state() == State.FROZEN) {
@@ -46,7 +56,7 @@ public record PartygoerPose(Input in, float[] joints, float gait, float lean, fl
 
         float gait = Math.min(1, in.limbDistance() / (in.state() == State.CHASE ? 0.15F : 0.05F));
         // The balloon is dragged through the air on its string and swings before it settles. A door is too low for it
-        float lean = in.crouching() ? 1.1F : Math.min(1, 2.3F * in.limbDistance()), leanSpeed = 0;
+        float lean = in.ducking() ? 1.1F : Math.min(1, 2.3F * in.limbDistance()), leanSpeed = 0;
         if (previous != null) {
             gait = MathHelper.lerp(1 - (float) Math.exp(-ticks / 3), previous.gait, gait);
             float wanted = lean;
@@ -63,7 +73,7 @@ public record PartygoerPose(Input in, float[] joints, float gait, float lean, fl
         float[] from = previous == null ? null : previous.from;
         float changed = previous == null ? in.age() : previous.changed;
         if (previous != null && (ticks > MISSED_TICKS || in.state() != previous.in.state()
-                || in.crouching() != previous.in.crouching() || in.grabbing() != previous.in.grabbing())) {
+                || in.ducking() != previous.in.ducking() || in.grabbing() != previous.in.grabbing())) {
             from = previous.joints;
             changed = in.age();
         }
@@ -79,16 +89,11 @@ public record PartygoerPose(Input in, float[] joints, float gait, float lean, fl
         float[] joints;
         if (in.grabbing()) {
             joints = PartygoerClip.GRAB.at(0);
+        } else if (in.ducking()) {
+            joints = PartygoerClip.DUCK.at(Math.min(in.door(), DoorPass.LENGTH - 0.01F));
         } else {
             joints = PartygoerClip.STAND.at(age / 20);
             mix(joints, (chase ? PartygoerClip.RUN : PartygoerClip.WALK).at(in.limbAngle()), gait);
-        }
-        if (in.crouching()) {
-            // It bends over and the arms stay as they were
-            float bend = 0.7F - joints[TORSO];
-            joints[TORSO] += bend;
-            joints[RIGHT_ARM] -= bend;
-            joints[LEFT_ARM] -= bend;
         }
         // The head tilts slowly, and too far, in the lobby. After someone it jerks to a new angle every 6 ticks
         int jerk = MathHelper.floor(age / 6);

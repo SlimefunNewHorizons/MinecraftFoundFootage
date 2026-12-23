@@ -25,6 +25,7 @@ public class ModItemGroups {
                         entries.add(ModItems.WALKIE_TALKIE);
                         entries.add(ModBlocks.FUN_WALLPAPER);
                         entries.add(ModBlocks.FUN_SMILE);
+                        entries.add(ModBlocks.PARTY_HANDPRINT);
                         entries.add(ModBlocks.FUN_WAINSCOT);
                         entries.add(ModBlocks.FUN_FRIEZE);
                         entries.add(ModBlocks.FUN_POST);

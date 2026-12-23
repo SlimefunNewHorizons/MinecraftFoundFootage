@@ -6,8 +6,11 @@ import com.sp.world.fun.*;
 import com.sp.world.levels.custom.FunBackroomsLevel;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.DoorBlock;
+import net.minecraft.block.HorizontalFacingBlock;
+import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ai.pathing.MobNavigation;
+import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
@@ -23,6 +26,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -38,7 +42,7 @@ import java.util.function.Predicate;
  * <ul>
  *     <li>In the lobby it follows you around, but never comes closer than 3 blocks.</li>
  *     <li>In the maze it is frozen while the happy music plays. When the music cuts out it runs at the nearest
- *     player, the long way through the corridors, ducking through open doors. Only when you are out of reach
+ *     player, the long way through the corridors, ducking through open doors ({@link DoorPass}). Only when you are out of reach
  *     behind closed doors does it open one.</li>
  * </ul>
  */
@@ -46,7 +50,9 @@ public class PartygoerEntity extends PathAwareEntity {
     public enum Mode { LOBBY, MAZE }
 
     private static final TrackedData<Integer> MODE = DataTracker.registerData(PartygoerEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Boolean> CROUCHING = DataTracker.registerData(PartygoerEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    // The door it is going through, and where to
+    private static final TrackedData<Optional<BlockPos>> DOOR = DataTracker.registerData(PartygoerEntity.class, TrackedDataHandlerRegistry.OPTIONAL_BLOCK_POS);
+    private static final TrackedData<Direction> DOOR_WAY = DataTracker.registerData(PartygoerEntity.class, TrackedDataHandlerRegistry.FACING);
     private static final TrackedData<Boolean> GRABBING = DataTracker.registerData(PartygoerEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> CATCH_POSE = DataTracker.registerData(PartygoerEntity.class, TrackedDataHandlerRegistry.INTEGER);
     //*Synced so the model can hold its pose too, not only the server its position
@@ -59,6 +65,7 @@ public class PartygoerEntity extends PathAwareEntity {
     public static final double DRAWN_REACH = 1.5, DRAWN_HEIGHT = 4.8;
     private static final double LOBBY_DISTANCE = 3;
     private static final int REPLAN_TICKS = 10;
+    private static final double RUN_SPEED = 1.25, DUCK_SPEED = 0.8;
 
     /**
      * Client only: the pose drawn last frame, which the next one blends from (or keeps, when frozen).
@@ -93,7 +100,8 @@ public class PartygoerEntity extends PathAwareEntity {
     protected void initDataTracker() {
         super.initDataTracker();
         this.dataTracker.startTracking(MODE, Mode.LOBBY.ordinal());
-        this.dataTracker.startTracking(CROUCHING, false);
+        this.dataTracker.startTracking(DOOR, Optional.empty());
+        this.dataTracker.startTracking(DOOR_WAY, Direction.NORTH);
         this.dataTracker.startTracking(GRABBING, false);
         this.dataTracker.startTracking(CATCH_POSE, -1);
         this.dataTracker.startTracking(FROZEN, false);
@@ -107,8 +115,17 @@ public class PartygoerEntity extends PathAwareEntity {
         this.dataTracker.set(MODE, mode.ordinal());
     }
 
-    public boolean isCrouchingThroughDoor() {
-        return this.dataTracker.get(CROUCHING);
+    /**
+     * The door it is going through or about to, or null.
+     */
+    @Nullable
+    public DoorPass getDoorPass() {
+        return this.dataTracker.get(DOOR).map(door -> new DoorPass(door, this.dataTracker.get(DOOR_WAY))).orElse(null);
+    }
+
+    private void setDoorPass(@Nullable DoorPass pass) {
+        this.dataTracker.set(DOOR, Optional.ofNullable(pass).map(DoorPass::door));
+        if (pass != null) this.dataTracker.set(DOOR_WAY, pass.way());
     }
 
     public boolean isGrabbing() {
@@ -143,10 +160,9 @@ public class PartygoerEntity extends PathAwareEntity {
     @Override
     public void tick() {
         super.tick();
+        // Vanilla only turns the body of a mob that stands still when its head is far to one side
+        if (this.isGrabbing()) this.bodyYaw = this.headYaw;
         if (!(this.getWorld() instanceof ServerWorld world)) return;
-
-        BlockState here = world.getBlockState(this.getBlockPos());
-        this.dataTracker.set(CROUCHING, here.isOf(ModBlocks.PARTY_DOOR) || world.getBlockState(this.getBlockPos().up()).isOf(ModBlocks.PARTY_DOOR));
 
         if (this.isGrabbing()) {
             this.holdStill();
@@ -218,6 +234,10 @@ public class PartygoerEntity extends PathAwareEntity {
             return;
         }
 
+        DoorPass pass = this.nextDoorPass(world);
+        this.setDoorPass(pass);
+        if (pass != null) this.leaveHandprint(world, pass);
+
         this.getLookControl().lookAt(target, 30, 30);
         // Never through a closed door: it has to see you
         if (this.distanceTo(target) <= CATCH_DISTANCE && this.canSee(target)) {
@@ -225,8 +245,37 @@ public class PartygoerEntity extends PathAwareEntity {
             return;
         }
         if (this.waypoint != null) {
-            this.getNavigation().startMovingTo(this.waypoint.x, this.waypoint.y, this.waypoint.z, 1.25);
+            this.getNavigation().startMovingTo(this.waypoint.x, this.waypoint.y, this.waypoint.z, pass == null ? RUN_SPEED : DUCK_SPEED);
         }
+    }
+
+    @Nullable
+    private DoorPass nextDoorPass(ServerWorld world) {
+        DoorPass pass = this.getDoorPass();
+        if (pass != null) {
+            // It changed its mind under the door
+            if (this.getVelocity().dotProduct(Vec3d.of(pass.way().getVector())) < -0.03) pass = pass.back();
+            float along = pass.along(this.getPos());
+            if (along >= DoorPass.UNDER && along <= DoorPass.LENGTH) return pass;
+        }
+        Path path = this.getNavigation().getCurrentPath();
+        if (path == null) return null;
+        for (int i = path.getCurrentNodeIndex(); i < path.getLength(); i++) {
+            BlockPos node = path.getNodePos(i);
+            BlockState state = world.getBlockState(node);
+            if (!state.isOf(ModBlocks.PARTY_DOOR) || state.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+            DoorPass ahead = DoorPass.of(node, state.get(DoorBlock.FACING), this.getPos());
+            return ahead.along(this.getPos()) >= DoorPass.SLOW ? ahead : null;
+        }
+        return null;
+    }
+
+    private void leaveHandprint(ServerWorld world, DoorPass pass) {
+        float along = pass.along(this.getPos());
+        BlockPos at = pass.handprint();
+        if (along < DoorPass.TOUCH || along > DoorPass.UNDER || !world.isAir(at)
+                || !world.getBlockState(at.offset(pass.way())).isSideSolidFullSquare(world, at.offset(pass.way()), pass.way().getOpposite())) return;
+        world.setBlockState(at, ModBlocks.PARTY_HANDPRINT.getDefaultState().with(HorizontalFacingBlock.FACING, pass.way().getOpposite()));
     }
 
     // The next cell on the way to the target, or a closed door to open when there is no way

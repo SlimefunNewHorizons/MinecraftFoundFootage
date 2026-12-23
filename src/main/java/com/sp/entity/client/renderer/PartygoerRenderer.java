@@ -44,14 +44,6 @@ public class PartygoerRenderer extends MobEntityRenderer<PartygoerEntity, Partyg
         return layer;
     }
 
-    // Shrinks to fit through a door
-    @Override
-    protected void scale(PartygoerEntity entity, MatrixStack matrices, float amount) {
-        if (entity.isCrouchingThroughDoor()) {
-            matrices.scale(0.95F, 0.8F, 0.95F);
-        }
-    }
-
     @Override
     public Identifier getTexture(PartygoerEntity entity) {
         return this.model.far ? FAR_TEXTURE : TEXTURE;

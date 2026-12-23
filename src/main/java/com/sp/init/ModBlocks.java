@@ -310,6 +310,10 @@ public class ModBlocks {
     public static final Block PARTY_DOOR = registerBlock("party_door",
             new DoorBlock(FabricBlockSettings.copyOf(Blocks.OAK_DOOR).hardness(-1f).noBlockBreakParticles(), BlockSetType.OAK));
 
+    // What a partygoer leaves on the wall beside a door it went through (see DoorPass)
+    public static final Block PARTY_HANDPRINT = registerBlock("party_handprint",
+            new WallText(funProp().noCollision()));
+
     public static final Block PARTY_TABLE = registerBlock("party_table", new PartyTableBlock(funProp()));
     public static final Block PARTY_CHAIR_RED = registerBlock("party_chair_red", chair());
     public static final Block PARTY_CHAIR_BLUE = registerBlock("party_chair_blue", chair());

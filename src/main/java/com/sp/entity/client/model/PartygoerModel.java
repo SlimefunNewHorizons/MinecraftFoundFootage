@@ -1,6 +1,7 @@
 package com.sp.entity.client.model;
 
 import com.sp.entity.custom.PartygoerEntity;
+import com.sp.world.fun.DoorPass;
 import net.minecraft.client.gl.VertexBuffer;
 import net.minecraft.client.model.*;
 import net.minecraft.client.render.RenderLayer;
@@ -113,7 +114,9 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
     public void setAngles(PartygoerEntity entity, float limbAngle, float limbDistance, float animationProgress, float headYaw, float headPitch) {
         PartygoerPose.State state = entity.getMode() == PartygoerEntity.Mode.LOBBY ? PartygoerPose.State.LOBBY
                 : entity.isFrozen() ? PartygoerPose.State.FROZEN : PartygoerPose.State.CHASE;
-        PartygoerPose pose = PartygoerPose.next(entity.clientPose, new PartygoerPose.Input(state, entity.isCrouchingThroughDoor(),
+        DoorPass pass = entity.getDoorPass();
+        float door = pass == null ? PartygoerPose.NO_DOOR : pass.along(entity.getLerpedPos(animationProgress - entity.age));
+        PartygoerPose pose = PartygoerPose.next(entity.clientPose, new PartygoerPose.Input(state, door,
                 entity.isGrabbing(), animationProgress, limbAngle, limbDistance, headYaw, headPitch));
         entity.clientPose = pose;
         this.applyPose(pose);

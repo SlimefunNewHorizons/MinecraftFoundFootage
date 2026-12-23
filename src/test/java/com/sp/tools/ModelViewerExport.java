@@ -70,14 +70,14 @@ public final class ModelViewerExport {
         JsonObject poses = new JsonObject();
 
         Map<String, PartygoerPose> list = new LinkedHashMap<>();
-        list.put("standing", PartygoerPose.next(null, new PartygoerPose.Input(PartygoerPose.State.FROZEN, false, false, 0, 0, 0, 0, 0)));
-        list.put("lobby", run(PartygoerPose.State.LOBBY, false, false, 40, 0.0F));
-        list.put("lobby (walking)", run(PartygoerPose.State.LOBBY, false, false, 40, 0.095F));
-        list.put("chase", run(PartygoerPose.State.CHASE, false, false, 36, 0.304F));
-        list.put("frozen mid-stride", PartygoerPose.next(run(PartygoerPose.State.CHASE, false, false, 32, 0.304F),
-                new PartygoerPose.Input(PartygoerPose.State.FROZEN, false, false, 60, 0, 0, 0, 0)));
-        list.put("crouching through a door", run(PartygoerPose.State.CHASE, true, false, 40, 0.304F));
-        list.put("grabbing", run(PartygoerPose.State.CHASE, false, true, 30, 0.0F));
+        list.put("standing", PartygoerPose.next(null, new PartygoerPose.Input(PartygoerPose.State.FROZEN, PartygoerPose.NO_DOOR, false, 0, 0, 0, 0, 0)));
+        list.put("lobby", run(PartygoerPose.State.LOBBY, false, 40, 0.0F));
+        list.put("lobby (walking)", run(PartygoerPose.State.LOBBY, false, 40, 0.095F));
+        list.put("chase", run(PartygoerPose.State.CHASE, false, 36, 0.304F));
+        list.put("frozen mid-stride", PartygoerPose.next(run(PartygoerPose.State.CHASE, false, 32, 0.304F),
+                new PartygoerPose.Input(PartygoerPose.State.FROZEN, PartygoerPose.NO_DOOR, false, 60, 0, 0, 0, 0)));
+        list.put("crouching through a door", PartygoerPose.next(null, new PartygoerPose.Input(PartygoerPose.State.CHASE, 0.8F, false, 0, 0, 0.127F, 0, 0)));
+        list.put("grabbing", run(PartygoerPose.State.CHASE, true, 30, 0.0F));
         for (Map.Entry<String, PartygoerPose> pose : list.entrySet()) {
             model.applyPose(pose.getValue());
             // Its shapes are meshes, not cubes: take the faces the model draws, with their smooth normals
@@ -102,10 +102,10 @@ public final class ModelViewerExport {
     }
 
     // A few seconds of the same state, so the blending has settled
-    private static PartygoerPose run(PartygoerPose.State state, boolean crouching, boolean grabbing, int ticks, float blocksPerTick) {
+    private static PartygoerPose run(PartygoerPose.State state, boolean grabbing, int ticks, float blocksPerTick) {
         PartygoerPose pose = null;
         for (int t = 0; t <= ticks; t++) {
-            pose = PartygoerPose.next(pose, new PartygoerPose.Input(state, crouching, grabbing, t, t * blocksPerTick, blocksPerTick, 0, 0));
+            pose = PartygoerPose.next(pose, new PartygoerPose.Input(state, PartygoerPose.NO_DOOR, grabbing, t, t * blocksPerTick, blocksPerTick, 0, 0));
         }
         return pose;
     }
