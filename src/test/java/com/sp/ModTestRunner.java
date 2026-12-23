@@ -33,6 +33,7 @@ public final class ModTestRunner {
             com.sp.world.fun.SnackPlateTest.class,
             com.sp.world.fun.FunMazeLayoutTest.class,
             com.sp.world.fun.FunBuildQueueTest.class,
+            com.sp.world.fun.PartygoerSpacingTest.class,
             com.sp.world.fun.FunRoundTest.class,
             com.sp.render.hud.FunCoinHudTest.class,
             com.sp.world.fun.FunMusicCycleTest.class,

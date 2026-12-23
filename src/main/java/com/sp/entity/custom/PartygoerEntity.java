@@ -151,11 +151,19 @@ public class PartygoerEntity extends PathAwareEntity {
             this.holdStill();
             return;
         }
+        this.keepApart(world);
         if (this.getMode() == Mode.LOBBY) {
             this.tickLobby(world);
         } else {
             this.tickMaze(world);
         }
+    }
+
+    private void keepApart(ServerWorld world) {
+        List<Vec3d> others = world.getEntitiesByClass(PartygoerEntity.class, this.getBoundingBox().expand(PartygoerSpacing.DISTANCE),
+                other -> other != this).stream().map(PartygoerEntity::getPos).toList();
+        Vec3d push = PartygoerSpacing.push(this.getPos(), others, this.getId());
+        this.addVelocity(push.x, 0, push.z);
     }
 
     private void tickLobby(ServerWorld world) {

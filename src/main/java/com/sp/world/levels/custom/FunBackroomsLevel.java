@@ -346,9 +346,12 @@ public class FunBackroomsLevel extends BackroomsLevel {
         FunMazeLayout layout = this.builder.layout();
         if (layout == null) return;
         Random random = new Random(this.round.seed() ^ 0xBA11_00L);
-        for (int i = 0; i < FunMazeLayout.entitiesForPlayers(this.round.participants().size()); i++) {
-            BlockPos at = FunMazeLayout.blockCenter(layout.randomSpawn(random), FunWorldBuilder.MAZE_ORIGIN);
-            this.spawnPartygoer(world, Vec3d.ofBottomCenter(at), PartygoerEntity.Mode.MAZE);
+        // Never two in the same cell
+        Set<CellPos> cells = new HashSet<>();
+        while (cells.size() < FunMazeLayout.entitiesForPlayers(this.round.participants().size())) {
+            CellPos cell = layout.randomSpawn(random);
+            if (!cells.add(cell)) continue;
+            this.spawnPartygoer(world, Vec3d.ofBottomCenter(FunMazeLayout.blockCenter(cell, FunWorldBuilder.MAZE_ORIGIN)), PartygoerEntity.Mode.MAZE);
         }
     }
 
