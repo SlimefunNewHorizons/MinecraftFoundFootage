@@ -6,6 +6,8 @@ import net.minecraft.util.math.BlockPos;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -17,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class FunBuildQueueTest {
     private static final Piece STONE = Piece.of("minecraft:stone");
 
-    private static final class MapSink implements Sink {
+    private static class MapSink implements Sink {
         final Map<BlockPos, Piece> blocks = new HashMap<>();
 
         @Override
@@ -76,6 +78,50 @@ public class FunBuildQueueTest {
             assertEquals(e.getValue(), queued.blocks.get(e.getKey()), "at " + e.getKey());
         }
         assertEquals(direct.blocks.size(), queued.blocks.size());
+    }
+
+    @Test
+    @DisplayName("Waits for chunks that are still loading, on either side of a copy, and then places every block once")
+    void waitsForChunks() {
+        FunBuildQueue queue = new FunBuildQueue();
+        boolean[] loaded = {false, false};
+        int[] written = {0};
+        queue.clearBox(new BlockPos(0, 0, 0), new BlockPos(3, 0, 3));
+        queue.addLayout(sink -> {
+            written[0]++;
+            sink.set(40, 5, 0, STONE);
+        }, 40, 0, 40, 0, (x, z) -> loaded[1]);
+        MapSink sink = new MapSink() {
+            @Override
+            public boolean ready(int x, int z) {
+                return loaded[0];
+            }
+        };
+        assertEquals(0, queue.tick(sink, 100));
+        assertFalse(queue.isDone());
+        loaded[0] = true;
+        assertEquals(16, queue.tick(sink, 100), "the box, but not what is behind it");
+        assertEquals(0, queue.tick(sink, 100));
+        assertEquals(0, written[0], "never reads a chunk that is not there");
+        assertFalse(queue.isDone());
+        loaded[1] = true;
+        assertEquals(1, queue.tick(sink, 100));
+        assertTrue(queue.isDone());
+        assertEquals(17, sink.blocks.size());
+    }
+
+    @Test
+    @DisplayName("Asks for every chunk of a copy at once, so they load side by side and not one after another")
+    void asksForAllAtOnce() {
+        FunBuildQueue queue = new FunBuildQueue();
+        Set<BlockPos> asked = new HashSet<>();
+        queue.addLayout(sink -> {}, 0, 0, 40, 20, (x, z) -> {
+            asked.add(new BlockPos(x, 0, z));
+            return false;
+        });
+        queue.tick(new MapSink(), 100);
+        assertEquals(Set.of(new BlockPos(0, 0, 0), new BlockPos(0, 0, 16), new BlockPos(16, 0, 0), new BlockPos(16, 0, 16),
+                new BlockPos(32, 0, 0), new BlockPos(32, 0, 16)), asked);
     }
 
     @Test

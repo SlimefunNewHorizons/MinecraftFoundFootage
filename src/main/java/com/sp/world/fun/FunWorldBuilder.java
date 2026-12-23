@@ -10,12 +10,15 @@ import com.sp.world.levels.RouteChain;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FallingBlock;
+import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +37,10 @@ public class FunWorldBuilder {
     static final Piece GLASS = Piece.of("minecraft:glass");
     static final Piece LAMP = Piece.of("minecraft:shroomlight");
     static final Piece VISTA_LIGHT = Piece.of("minecraft:light", "level=15");
+
+    // Keeps a chunk loaded while its area is copied, for this many ticks after the last time it was asked for
+    private static final ChunkTicketType<ChunkPos> BUILDING = ChunkTicketType.create("spb_fun_building",
+            Comparator.comparingLong(ChunkPos::toLong), 40);
 
     private final FunBuildQueue queue = new FunBuildQueue();
     @Nullable
@@ -78,13 +85,13 @@ public class FunWorldBuilder {
     private void queueSlides(ServerWorld world, List<String> levels) {
         this.shownLevels = List.copyOf(levels);
         this.slidesQueued = true;
-        for (SlideColor color : SlideColor.values()) {
-            SlidePath.Ride ride = SlidePath.ride(color, levels.size());
-            queueTube(this.queue, color, ride);
-            List<BlockPos> slots = VistaPlanner.slots(color, levels.size());
-            for (int i = 0; i < slots.size(); i++) {
-                BackroomsLevel level = BackroomsLevels.getById(levels.get(i)).orElseThrow();
-                this.queueVista(world.getServer().getWorld(level.getWorldKey()), level.vistaAnchor(world.getSeed()), slots.get(i));
+        for (SlideColor color : SlideColor.values()) queueTube(this.queue, color, SlidePath.ride(color, levels.size()));
+        // Level by level: the three slides copy the same piece of it, loaded once
+        for (int i = 0; i < levels.size(); i++) {
+            BackroomsLevel level = BackroomsLevels.getById(levels.get(i)).orElseThrow();
+            for (SlideColor color : SlideColor.values()) {
+                this.queueVista(world.getServer().getWorld(level.getWorldKey()), level.vistaAnchor(world.getSeed()),
+                        VistaPlanner.slots(color, levels.size()).get(i));
             }
         }
     }
@@ -217,7 +224,22 @@ public class FunWorldBuilder {
                     }
                 }
             }
-        }, slot.getX(), slot.getZ(), slot.getX() + VistaPlanner.SIZE_X - 1, slot.getZ() + VistaPlanner.SIZE_Z - 1);
+        }, slot.getX(), slot.getZ(), slot.getX() + VistaPlanner.SIZE_X - 1, slot.getZ() + VistaPlanner.SIZE_Z - 1,
+                (x, z) -> loaded(source, x - slot.getX() + from.getX(), z - slot.getZ() + from.getZ()));
+    }
+
+    // Whether the chunks under the 16x16 area from (x, z) are there. Asks for the missing ones, which then load on the
+    // side: touching a block of a chunk that is not there stops the whole server until it is generated
+    private static boolean loaded(ServerWorld world, int x, int z) {
+        boolean all = true;
+        for (int chunkX = x >> 4; chunkX <= (x + 15) >> 4; chunkX++) {
+            for (int chunkZ = z >> 4; chunkZ <= (z + 15) >> 4; chunkZ++) {
+                ChunkPos pos = new ChunkPos(chunkX, chunkZ);
+                world.getChunkManager().addTicket(BUILDING, pos, 0, pos);
+                all &= world.getChunkManager().getWorldChunk(chunkX, chunkZ) != null;
+            }
+        }
+        return all;
     }
 
     /**
@@ -259,6 +281,11 @@ public class FunWorldBuilder {
             @Override
             public boolean contains(int x, int z) {
                 return true;
+            }
+
+            @Override
+            public boolean ready(int x, int z) {
+                return loaded(world, x, z);
             }
 
             @Override

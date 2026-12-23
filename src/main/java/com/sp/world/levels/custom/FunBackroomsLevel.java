@@ -156,7 +156,7 @@ public class FunBackroomsLevel extends BackroomsLevel {
         this.builder.tick(world);
         this.messageCooldowns.replaceAll((uuid, ticks) -> ticks - 1);
         FunDeath.tick(world);
-        if (world.getTime() % 100 == 0 && !world.getPlayers().isEmpty()) {
+        if (!world.getPlayers().isEmpty()) {
             this.spawnLobbyPartygoers(world);
         }
 
@@ -335,6 +335,8 @@ public class FunBackroomsLevel extends BackroomsLevel {
             if (entity instanceof PartygoerEntity partygoer && partygoer.getMode() == PartygoerEntity.Mode.LOBBY) count++;
         }
         List<BlockPos> spots = FunLobbyLayout.partygoerSpots();
+        // In a chunk still loading they would not be counted, and another seven would come next tick
+        if (count >= LOBBY_PARTYGOERS || !spots.stream().allMatch(world::shouldTickEntity)) return;
         for (int i = count; i < LOBBY_PARTYGOERS; i++) {
             this.spawnPartygoer(world, Vec3d.ofBottomCenter(spots.get(i % spots.size())), PartygoerEntity.Mode.LOBBY);
         }

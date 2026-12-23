@@ -40,6 +40,13 @@ public final class Level94Blueprint {
     public interface Sink {
         boolean contains(int x, int z);
 
+        /**
+         * Whether the 16x16 area from (x, z) can be written now, for sinks whose chunks may still be loading.
+         */
+        default boolean ready(int x, int z) {
+            return true;
+        }
+
         void set(int x, int y, int z, Piece piece);
     }
 
