@@ -36,7 +36,7 @@ public final class LevelMusic {
 
     private static final LoopingMusic[] level94 = new LoopingMusic[4];
     private static LoopingMusic infiniteField;
-    private static final float FUN_VOLUME = 0.6F;
+    private static final float FUN_VOLUME = 1.0F;
     private static LoopingMusic funParty;
     private static LoopingMusic funChase;
     private static FunMusicCycle.Phase lastFunPhase = FunMusicCycle.Phase.HAPPY;
@@ -151,6 +151,13 @@ public final class LevelMusic {
                 return;
             }
             this.volume += Math.max(-FADE_STEP, Math.min(FADE_STEP, this.target - this.volume));
+        }
+
+        //*Never quite 0: moving a volume slider makes the game stop for good whatever is silent at that moment, and the
+        //*chase, or the other zones of Level 94, would be gone for the rest of the visit
+        @Override
+        public float getVolume() {
+            return Math.max(super.getVolume(), 0.0001F);
         }
 
         //*Silent layers must still run, or they would fall out of sync with the others

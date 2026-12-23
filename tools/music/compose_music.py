@@ -424,6 +424,8 @@ def party():
         # Out of tune: 0 cents at the loop point, 40 in the middle, so the loop joins cleanly
         cents = 20 - 20 * np.cos(2 * np.pi * start / length)
         add(lead, musicbox(hz(midi) * 2 ** (cents / 1200), beats * beat), start)
+        # And its octave: small speakers do not play the low half of this song
+        add(lead, musicbox(hz(midi + 12) * 2 ** (cents / 1200), beats * beat) * 0.55, start)
     # The broken toy: two notes that skip and repeat
     for b, at, midi in ((3, 2, 69), (13, 1, 70)):
         for k in range(3):
@@ -448,9 +450,11 @@ def party():
         add(laughs, giggle() * 0.5, b * bar + 1.3 * beat)
 
     mono = 0.75 * lead + 0.5 * low + drone
+    # Through an old loudspeaker: warm distortion, which also makes it cut through
+    mono = np.tanh(2.0 * mono / np.max(np.abs(mono)))
     mono = wow(mono, 30, round(0.25 * length), flutter_cents=6)
     mono = sag(mono, [(4 * bar - 0.5 * beat, beat), (11 * bar + 1.5 * beat, beat)], 80)
-    stereo = reverb(mono, 1.8, 0.3, 77, brightness=4200) + reverb(laughs, 3.0, 0.6, 78, brightness=2500) * 0.24
+    stereo = reverb(mono, 1.8, 0.25, 77, brightness=6500) + reverb(laughs, 3.0, 0.6, 78, brightness=2500) * 0.24
     write_ogg(stereo, "fun_party")
 
 
