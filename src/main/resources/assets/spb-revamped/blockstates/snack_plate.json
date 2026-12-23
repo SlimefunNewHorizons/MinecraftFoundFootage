@@ -1,7 +1,7 @@
 {
   "variants": {
     "has_snack=true": {
-      "model": "spb-revamped:block/snack_plate"
+      "model": "spb-revamped:block/snack_plate_full"
     },
     "has_snack=false": {
       "model": "spb-revamped:block/snack_plate_empty"

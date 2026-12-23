@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "spb-revamped:block/fun_carpet"
+      },
+      {
+        "model": "spb-revamped:block/fun_carpet",
+        "y": 90
+      },
+      {
+        "model": "spb-revamped:block/fun_carpet",
+        "y": 180
+      },
+      {
+        "model": "spb-revamped:block/fun_carpet",
+        "y": 270
+      }
+    ]
+  }
+}

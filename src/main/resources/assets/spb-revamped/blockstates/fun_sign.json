@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "spb-revamped:block/fun_sign"
+    },
+    "facing=east": {
+      "model": "spb-revamped:block/fun_sign",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "spb-revamped:block/fun_sign",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "spb-revamped:block/fun_sign",
+      "y": 270
+    }
+  }
+}

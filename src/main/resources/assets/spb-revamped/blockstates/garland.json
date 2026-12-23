@@ -3,13 +3,13 @@
     "facing=north": {
       "model": "spb-revamped:block/garland"
     },
-    "facing=south": {
-      "model": "spb-revamped:block/garland",
-      "y": 180
-    },
     "facing=east": {
       "model": "spb-revamped:block/garland",
       "y": 90
+    },
+    "facing=south": {
+      "model": "spb-revamped:block/garland",
+      "y": 180
     },
     "facing=west": {
       "model": "spb-revamped:block/garland",

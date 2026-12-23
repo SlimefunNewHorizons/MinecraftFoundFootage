@@ -18,6 +18,7 @@ import net.minecraft.item.Item;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.shape.VoxelShapes;
 
 public class ModBlocks {
 
@@ -270,14 +271,18 @@ public class ModBlocks {
             new StopSignBlock(FabricBlockSettings.copyOf(Blocks.IRON_BLOCK).hardness(-1f).nonOpaque().noBlockBreakParticles().sounds(SprintBlockSoundGroup.METAL)));
 
     ///////Level FUN Stuff//////
-    public static final Block FUN_WALLPAPER = registerBlock("fun_wallpaper",
-            new Block(FabricBlockSettings.copyOf(Blocks.OAK_PLANKS).hardness(-1f).noBlockBreakParticles()));
+    public static final Block FUN_WALLPAPER = registerBlock("fun_wallpaper", funWall());
+    // The same wall with the smile of the partygoers drawn on it in crayon
+    public static final Block FUN_SMILE = registerBlock("fun_smile", funWall());
+    // The foot of the walls, with the skirting board, and their top, under a cornice
+    public static final Block FUN_WAINSCOT = registerBlock("fun_wainscot", funWall());
+    public static final Block FUN_FRIEZE = registerBlock("fun_frieze", funWall());
+    // The corners of the maze, where two walls meet
+    public static final Block FUN_POST = registerBlock("fun_post", funWall());
 
-    // The foot of the walls, with the skirting board
-    public static final Block FUN_WAINSCOT = registerBlock("fun_wainscot",
-            new Block(FabricBlockSettings.copyOf(Blocks.OAK_PLANKS).hardness(-1f).noBlockBreakParticles()));
-
-    // The floor: vinyl tiles, one to a block, laid in a checker of white with yellow and blue
+    // The floors: carpet of an old arcade, and polished vinyl tiles, one to a block, where one dances and eats
+    public static final Block FUN_CARPET = registerBlock("fun_carpet",
+            new Block(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).noBlockBreakParticles()));
     public static final Block FUN_TILE_WHITE = registerBlock("fun_tile_white", funSurface());
     public static final Block FUN_TILE_YELLOW = registerBlock("fun_tile_yellow", funSurface());
     public static final Block FUN_TILE_BLUE = registerBlock("fun_tile_blue", funSurface());
@@ -292,26 +297,46 @@ public class ModBlocks {
     public static final Block CONFETTI = registerBlock("confetti",
             new net.minecraft.block.CarpetBlock(FabricBlockSettings.copyOf(Blocks.WHITE_CARPET).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
 
-    public static final Block BALLOON_RED = registerBlock("balloon_red",
-            new BalloonBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
-
-    public static final Block BALLOON_BLUE = registerBlock("balloon_blue",
-            new BalloonBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
-
-    public static final Block BALLOON_YELLOW = registerBlock("balloon_yellow",
-            new BalloonBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
-
+    // Things of the party, sculpted (see MeshModel). The hanging and floating ones can be walked through
+    public static final Block BALLOON_RED = registerBlock("balloon_red", balloon());
+    public static final Block BALLOON_BLUE = registerBlock("balloon_blue", balloon());
+    public static final Block BALLOON_YELLOW = registerBlock("balloon_yellow", balloon());
+    public static final Block BALLOON_BUNCH = registerBlock("balloon_bunch", balloon());
     public static final Block GARLAND = registerBlock("garland",
-            new GarlandBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+            new FacingPropBlock(funProp().noCollision(), Block.createCuboidShape(0, 8, 6, 16, 16, 10)));
+    public static final Block STREAMER = registerBlock("streamer",
+            new PropBlock(funProp().noCollision(), Block.createCuboidShape(3, 0, 3, 13, 16, 13)));
 
     public static final Block PARTY_DOOR = registerBlock("party_door",
             new DoorBlock(FabricBlockSettings.copyOf(Blocks.OAK_DOOR).hardness(-1f).noBlockBreakParticles(), BlockSetType.OAK));
 
-    public static final Block PARTY_TABLE = registerBlock("party_table",
-            new PartyTableBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noBlockBreakParticles()));
+    public static final Block PARTY_TABLE = registerBlock("party_table", new PartyTableBlock(funProp()));
+    public static final Block PARTY_CHAIR_RED = registerBlock("party_chair_red", chair());
+    public static final Block PARTY_CHAIR_BLUE = registerBlock("party_chair_blue", chair());
+    public static final Block PARTY_CHAIR_YELLOW = registerBlock("party_chair_yellow", chair());
+    public static final Block PARTY_CAKE = registerBlock("party_cake",
+            new PropBlock(funProp().luminance(8), Block.createCuboidShape(1, 0, 1, 15, 14, 15)));
+    public static final Block PARTY_SETTING = registerBlock("party_setting",
+            new PropBlock(funProp().noCollision(), Block.createCuboidShape(1, 0, 1, 15, 4, 15)));
+    public static final Block PRESENT_RED = registerBlock("present_red", present());
+    public static final Block PRESENT_BLUE = registerBlock("present_blue", present());
+    public static final Block PRESENT_YELLOW = registerBlock("present_yellow", present());
+    public static final Block SNACK_PLATE = registerBlock("snack_plate", new SnackPlateBlock(funProp().noCollision()));
 
-    public static final Block SNACK_PLATE = registerBlock("snack_plate",
-            new SnackPlateBlock(FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noCollision().noBlockBreakParticles()));
+    // The furniture of the hall
+    public static final Block PARTY_PILLAR = registerBlock("party_pillar", new StackedBlock(funProp(),
+            Block.createCuboidShape(2, 0, 2, 14, 16, 14), Block.createCuboidShape(2, 0, 2, 14, 16, 14)));
+    public static final Block PARTY_CURTAIN = registerBlock("party_curtain", new StackedBlock(funProp(),
+            Block.createCuboidShape(0, 0, 6, 16, 16, 10), Block.createCuboidShape(6, 0, 0, 10, 16, 16)));
+    public static final Block PARTY_STAGE = registerBlock("party_stage",
+            new Block(FabricBlockSettings.copyOf(Blocks.OAK_PLANKS).hardness(-1f).noBlockBreakParticles().luminance(7)));
+    public static final Block BALL_PIT = registerBlock("ball_pit",
+            new PropBlock(funProp(), Block.createCuboidShape(0, 0, 0, 16, 13, 16)));
+    public static final Block BALL_PIT_RIM = registerBlock("ball_pit_rim", new Block(funProp()));
+    public static final Block ARCADE_CABINET = registerBlock("arcade_cabinet",
+            new FacingPropBlock(funProp().luminance(9), Block.createCuboidShape(1, 0, 1, 15, 24, 15)));
+    public static final Block FUN_SIGN = registerBlock("fun_sign",
+            new FacingPropBlock(funProp().noCollision().luminance(12), Block.createCuboidShape(0, 0, 6, 16, 16, 10)));
 
     // The slides: moulded plastic for the arch and the tube, stairs up to the mouth, the trough inside
     public static final Block SLIDE_PLASTIC_RED = registerBlock("slide_plastic_red", slidePlastic());
@@ -325,13 +350,42 @@ public class ModBlocks {
     public static final Block SLIDE_STAIRS_YELLOW = registerBlock("slide_stairs_yellow",
             new SlideStairsBlock(SLIDE_PLASTIC_YELLOW.getDefaultState(), FabricBlockSettings.copyOf(SLIDE_PLASTIC_YELLOW)));
 
-    public static final Block SLIDE_CHUTE_RED = registerBlock("slide_chute_red", new SlideChuteBlock(slideSettings().nonOpaque()));
-    public static final Block SLIDE_CHUTE_BLUE = registerBlock("slide_chute_blue", new SlideChuteBlock(slideSettings().nonOpaque()));
-    public static final Block SLIDE_CHUTE_YELLOW = registerBlock("slide_chute_yellow", new SlideChuteBlock(slideSettings().nonOpaque()));
+    // A stretch of the round tube behind a mouth, seen from inside, and the ring of the mouth itself: only to look at
+    public static final Block SLIDE_CHUTE_RED = registerBlock("slide_chute_red", chute());
+    public static final Block SLIDE_CHUTE_BLUE = registerBlock("slide_chute_blue", chute());
+    public static final Block SLIDE_CHUTE_YELLOW = registerBlock("slide_chute_yellow", chute());
 
-    public static final Block SLIDE_MOUTH_RED = registerBlock("slide_mouth_red", new SlideMouthBlock(slideSettings().nonOpaque().noCollision()));
-    public static final Block SLIDE_MOUTH_BLUE = registerBlock("slide_mouth_blue", new SlideMouthBlock(slideSettings().nonOpaque().noCollision()));
-    public static final Block SLIDE_MOUTH_YELLOW = registerBlock("slide_mouth_yellow", new SlideMouthBlock(slideSettings().nonOpaque().noCollision()));
+    public static final Block SLIDE_MOUTH_RED = registerBlock("slide_mouth_red", mouth());
+    public static final Block SLIDE_MOUTH_BLUE = registerBlock("slide_mouth_blue", mouth());
+    public static final Block SLIDE_MOUTH_YELLOW = registerBlock("slide_mouth_yellow", mouth());
+
+    private static FabricBlockSettings funProp() {
+        return FabricBlockSettings.copyOf(Blocks.WHITE_WOOL).hardness(-1f).nonOpaque().noBlockBreakParticles();
+    }
+
+    private static Block funWall() {
+        return new Block(FabricBlockSettings.copyOf(Blocks.OAK_PLANKS).hardness(-1f).noBlockBreakParticles());
+    }
+
+    private static Block balloon() {
+        return new PropBlock(funProp().noCollision(), Block.createCuboidShape(4, 0, 4, 12, 16, 12));
+    }
+
+    private static Block chair() {
+        return new FacingPropBlock(funProp(), VoxelShapes.union(Block.createCuboidShape(3, 0, 3, 13, 9, 13), Block.createCuboidShape(3, 9, 11, 13, 16, 13)));
+    }
+
+    private static Block present() {
+        return new PropBlock(funProp(), Block.createCuboidShape(2, 0, 2, 14, 11, 14));
+    }
+
+    private static Block chute() {
+        return new FacingPropBlock(slideSettings().nonOpaque(), Block.createCuboidShape(0, 0, 0, 16, 3, 16));
+    }
+
+    private static Block mouth() {
+        return new SlideMouthBlock(slideSettings().nonOpaque().noCollision().luminance(10));
+    }
 
     private static Block funSurface() {
         return new Block(FabricBlockSettings.copyOf(Blocks.WHITE_CONCRETE).hardness(-1f).noBlockBreakParticles());

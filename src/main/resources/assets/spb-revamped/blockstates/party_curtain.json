@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "axis=x,part=bottom": {
+      "model": "spb-revamped:block/party_curtain_bottom"
+    },
+    "axis=x,part=middle": {
+      "model": "spb-revamped:block/party_curtain_middle"
+    },
+    "axis=x,part=top": {
+      "model": "spb-revamped:block/party_curtain_top"
+    },
+    "axis=z,part=bottom": {
+      "model": "spb-revamped:block/party_curtain_bottom",
+      "y": 90
+    },
+    "axis=z,part=middle": {
+      "model": "spb-revamped:block/party_curtain_middle",
+      "y": 90
+    },
+    "axis=z,part=top": {
+      "model": "spb-revamped:block/party_curtain_top",
+      "y": 90
+    }
+  }
+}

@@ -4,12 +4,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sp.entity.client.model.PartygoerMesh;
+import com.sp.render.model.MeshModel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.Reader;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -151,6 +153,14 @@ class ResourcesTest {
         for (String model : models) {
             if (!model.startsWith(MOD + ":")) continue;
             String path = "models/" + model.substring(MOD.length() + 1) + ".json";
+            Optional<Path> mesh = asset("meshes/" + model.substring(MOD.length() + 1) + ".json");
+            if (mesh.isPresent()) {
+                for (MeshModel.Part part : readMesh(mesh.get())) {
+                    String texturePath = "textures/" + part.texture().getPath() + ".png";
+                    if (asset(texturePath).isEmpty()) missing.add("texture " + texturePath + " (used by " + mesh.get() + ")");
+                }
+                continue;
+            }
             Optional<Path> file = asset(path);
             if (file.isEmpty()) {
                 missing.add("model " + path);
@@ -254,23 +264,58 @@ class ResourcesTest {
         return new float[]{0, (float) l, (float) s};
     }
 
-    @Test
-    @DisplayName("Minecraft can load the round mouth of every slide: boxes in range, turned by angles it allows")
-    void slideMouthModelsLoad() throws IOException {
-        for (String color : new String[]{"red", "blue", "yellow"}) {
-            Path file = asset("models/block/slide_mouth_" + color + ".json").orElseThrow();
-            // The game's own reader throws on a box out of range or an angle that is not 0, 22.5 or 45
-            var model = net.minecraft.client.render.model.json.JsonUnbakedModel.deserialize(Files.readString(file));
-            assertEquals(32, model.getElements().size(), color);
+    private static List<MeshModel.Part> readMesh(Path file) throws IOException {
+        try (Reader reader = Files.newBufferedReader(file)) {
+            return MeshModel.read(reader);
         }
     }
 
     @Test
-    @DisplayName("Level FUN looks like a children's party place: white walls and ceiling, bright floor tiles")
+    @DisplayName("Every sculpted block reads, stays inside its textures and near its block, and is light enough to draw")
+    void blockMeshes() throws IOException {
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("assets/" + MOD + "/meshes/block"))) {
+            for (Path file : files.toList()) {
+                int quads = 0;
+                for (MeshModel.Part part : readMesh(file)) {
+                    float[] d = part.quads();
+                    quads += d.length / 20;
+                    for (int i = 0; i < d.length; i += 5) {
+                        for (int axis = 0; axis < 3; axis++) {
+                            // Sodium packs a corner into 16 bits, from 8 blocks before its section to 8 after it
+                            assertTrue(d[i + axis] >= -4 && d[i + axis] <= 5, file.getFileName() + " reaches " + d[i + axis]);
+                        }
+                        assertTrue(d[i + 3] >= 0 && d[i + 3] <= 1 && d[i + 4] >= 0 && d[i + 4] <= 1, file.getFileName() + " leaves its texture");
+                    }
+                }
+                assertTrue(quads <= 4000, file.getFileName() + " has " + quads + " quads");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Every block of Level FUN has a name, something to hold, and a model for each of its states")
+    void funBlocksAreComplete() throws IOException {
+        List<String> missing = new ArrayList<>();
+        try (Stream<Path> files = Files.list(RESOURCES.resolve("assets/" + MOD + "/blockstates"))) {
+            for (Path file : files.toList()) {
+                String name = file.getFileName().toString().replace(".json", "");
+                if (!name.matches("(fun|party|slide|balloon|ball|present|snack|arcade|garland|streamer|confetti).*")) continue;
+                if (asset("meshes/block/" + name + ".json").isEmpty() && asset("models/item/" + name + ".json").isEmpty()) missing.add("item " + name);
+                for (String language : List.of("en_us", "es_es", "es_mx")) {
+                    if (!readJson(RESOURCES.resolve("assets/" + MOD + "/lang/" + language + ".json")).has("block." + MOD + "." + name)) missing.add(language + " " + name);
+                }
+            }
+        }
+        assertTrue(missing.isEmpty(), "Missing: " + missing);
+    }
+
+    @Test
+    @DisplayName("Level FUN looks like a children's party place: light walls and ceiling, strong floor tiles, dark carpet")
     void funTonesAreBright() throws IOException {
         float[] wall = hls("textures/block/fun_wallpaper.png");
         assertTrue(wall[1] >= 0.8F, "walls not white: " + wall[1]);
-        assertTrue(hls("textures/block/fun_wainscot.png")[1] < wall[1], "the foot of the wall is darker, with its skirting board");
+        assertTrue(hls("textures/block/fun/bead.png")[1] < wall[1], "the foot of the wall is darker");
+        assertTrue(hls("textures/block/fun_carpet.png")[1] <= 0.35F, "carpet too bright");
         assertTrue(hls("textures/block/fun_ceiling.png")[1] >= 0.8F, "ceiling not white");
         for (String tile : new String[]{"yellow", "blue"}) {
             assertTrue(hls("textures/block/fun_tile_" + tile + ".png")[2] >= 0.5F, tile + " tiles washed out");

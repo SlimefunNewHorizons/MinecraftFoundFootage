@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=bottom": {
+      "model": "spb-revamped:block/party_pillar_bottom"
+    },
+    "part=middle": {
+      "model": "spb-revamped:block/party_pillar_middle"
+    },
+    "part=top": {
+      "model": "spb-revamped:block/party_pillar_top"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "spb-revamped:block/ball_pit"
+      },
+      {
+        "model": "spb-revamped:block/ball_pit",
+        "y": 90
+      },
+      {
+        "model": "spb-revamped:block/ball_pit",
+        "y": 180
+      },
+      {
+        "model": "spb-revamped:block/ball_pit",
+        "y": 270
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "spb-revamped:block/arcade_cabinet"
+    },
+    "facing=east": {
+      "model": "spb-revamped:block/arcade_cabinet",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "spb-revamped:block/arcade_cabinet",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "spb-revamped:block/arcade_cabinet",
+      "y": 270
+    }
+  }
+}

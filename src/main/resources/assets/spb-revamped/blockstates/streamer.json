@@ -1,0 +1,21 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "spb-revamped:block/streamer"
+      },
+      {
+        "model": "spb-revamped:block/streamer",
+        "y": 90
+      },
+      {
+        "model": "spb-revamped:block/streamer",
+        "y": 180
+      },
+      {
+        "model": "spb-revamped:block/streamer",
+        "y": 270
+      }
+    ]
+  }
+}

@@ -1,7 +1,44 @@
 {
-  "variants": {
-    "": {
-      "model": "spb-revamped:block/party_table"
+  "multipart": [
+    {
+      "apply": {
+        "model": "spb-revamped:block/party_table_top"
+      }
+    },
+    {
+      "when": {
+        "north": "false"
+      },
+      "apply": {
+        "model": "spb-revamped:block/party_table_side"
+      }
+    },
+    {
+      "when": {
+        "east": "false"
+      },
+      "apply": {
+        "model": "spb-revamped:block/party_table_side",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "false"
+      },
+      "apply": {
+        "model": "spb-revamped:block/party_table_side",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "false"
+      },
+      "apply": {
+        "model": "spb-revamped:block/party_table_side",
+        "y": 270
+      }
     }
-  }
+  ]
 }
