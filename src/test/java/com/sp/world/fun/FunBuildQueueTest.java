@@ -81,7 +81,7 @@ public class FunBuildQueueTest {
     }
 
     @Test
-    @DisplayName("Waits for chunks that are still loading, on either side of a copy, and then places every block once")
+    @DisplayName("Waits for chunks that are still loading, and then places every block once")
     void waitsForChunks() {
         FunBuildQueue queue = new FunBuildQueue();
         boolean[] loaded = {false, false};
@@ -90,11 +90,11 @@ public class FunBuildQueueTest {
         queue.addLayout(sink -> {
             written[0]++;
             sink.set(40, 5, 0, STONE);
-        }, 40, 0, 40, 0, (x, z) -> loaded[1]);
+        }, 40, 0, 40, 0);
         MapSink sink = new MapSink() {
             @Override
             public boolean ready(int x, int z) {
-                return loaded[0];
+                return loaded[x / 40];
             }
         };
         assertEquals(0, queue.tick(sink, 100));
@@ -102,7 +102,7 @@ public class FunBuildQueueTest {
         loaded[0] = true;
         assertEquals(16, queue.tick(sink, 100), "the box, but not what is behind it");
         assertEquals(0, queue.tick(sink, 100));
-        assertEquals(0, written[0], "never reads a chunk that is not there");
+        assertEquals(0, written[0], "never writes to a chunk that is not there");
         assertFalse(queue.isDone());
         loaded[1] = true;
         assertEquals(1, queue.tick(sink, 100));
@@ -111,15 +111,18 @@ public class FunBuildQueueTest {
     }
 
     @Test
-    @DisplayName("Asks for every chunk of a copy at once, so they load side by side and not one after another")
+    @DisplayName("Asks for every chunk of a layout at once, so they load side by side and not one after another")
     void asksForAllAtOnce() {
         FunBuildQueue queue = new FunBuildQueue();
         Set<BlockPos> asked = new HashSet<>();
-        queue.addLayout(sink -> {}, 0, 0, 40, 20, (x, z) -> {
-            asked.add(new BlockPos(x, 0, z));
-            return false;
-        });
-        queue.tick(new MapSink(), 100);
+        queue.addLayout(sink -> {}, 0, 0, 40, 20);
+        queue.tick(new MapSink() {
+            @Override
+            public boolean ready(int x, int z) {
+                asked.add(new BlockPos(x, 0, z));
+                return false;
+            }
+        }, 100);
         assertEquals(Set.of(new BlockPos(0, 0, 0), new BlockPos(0, 0, 16), new BlockPos(16, 0, 0), new BlockPos(16, 0, 16),
                 new BlockPos(32, 0, 0), new BlockPos(32, 0, 16)), asked);
     }

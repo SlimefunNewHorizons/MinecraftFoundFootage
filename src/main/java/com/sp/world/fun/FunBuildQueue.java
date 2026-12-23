@@ -31,13 +31,6 @@ public class FunBuildQueue {
         }
     }
 
-    /**
-     * Whether what a writer reads for the 16x16 area from (x, z) is loaded. Asked again every tick until it is.
-     */
-    public interface Source {
-        boolean ready(int x, int z);
-    }
-
     private final Deque<Job> jobs = new ArrayDeque<>();
 
     public void add(int x, int y, int z, Piece piece) {
@@ -72,13 +65,6 @@ public class FunBuildQueue {
      * Queues everything {@code writer} writes inside the columns from (minX, minZ) to (maxX, maxZ).
      */
     public void addLayout(Consumer<Sink> writer, int minX, int minZ, int maxX, int maxZ) {
-        this.addLayout(writer, minX, minZ, maxX, maxZ, (x, z) -> true);
-    }
-
-    /**
-     * The same for a writer that copies from somewhere else: it only runs for an area once {@code source} is ready.
-     */
-    public void addLayout(Consumer<Sink> writer, int minX, int minZ, int maxX, int maxZ, Source source) {
         this.jobs.add(new Job() {
             int areaX = minX;
             int areaZ = minZ;
@@ -108,14 +94,11 @@ public class FunBuildQueue {
                     if (this.areaX > maxX) return false;
                     int x0 = this.areaX;
                     int z0 = this.areaZ;
-                    this.waiting = !target.ready(x0, z0) | !source.ready(x0, z0);
+                    this.waiting = !target.ready(x0, z0);
                     if (this.waiting) {
                         // Ask for the rest too, so everything loads side by side
                         for (int x = x0; x <= maxX; x += AREA) {
-                            for (int z = minZ; z <= maxZ; z += AREA) {
-                                target.ready(x, z);
-                                source.ready(x, z);
-                            }
+                            for (int z = minZ; z <= maxZ; z += AREA) target.ready(x, z);
                         }
                         return false;
                     }

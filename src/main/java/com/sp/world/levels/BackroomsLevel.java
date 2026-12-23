@@ -93,15 +93,6 @@ public abstract class BackroomsLevel {
     }
 
     /**
-     * The middle of what the FUN slides show of this level: around one of its exits where it has a fixed one.
-     *
-     * @param fromSouth whether it is seen from its south side, looking north, or the other way round.
-     */
-    public BlockPos vistaAnchor(long seed, boolean fromSouth) {
-        return BlockPos.ofFloored(this.spawnPos);
-    }
-
-    /**
      * Returns a safe spawn position slightly above the default spawn to avoid
      * immediate damage (suffocation, collision) after a level transition.
      */

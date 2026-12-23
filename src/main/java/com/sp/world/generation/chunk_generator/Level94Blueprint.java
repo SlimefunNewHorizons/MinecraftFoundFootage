@@ -166,7 +166,7 @@ public final class Level94Blueprint {
     /**
      * A STOP sign on its poles. The exits have a taller pole and a marker block on top.
      */
-    private static void placeStopSign(Sink sink, StopSign sign) {
+    public static void placeStopSign(Sink sink, StopSign sign) {
         if (!sink.contains(sign.x(), sign.z())) return;
 
         for (int k = 0; k < sign.poles(); k++) {
@@ -192,7 +192,7 @@ public final class Level94Blueprint {
         }
     }
 
-    private static void placeHouse(Sink w, House house) {
+    public static void placeHouse(Sink w, House house) {
         int floorY = house.floorY();
         boolean ghost = house.ghost();
         int halfWidth = House.HALF_WIDTH;

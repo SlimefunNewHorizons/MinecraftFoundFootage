@@ -38,6 +38,8 @@ public class SlideTitleHud implements HudRenderCallback {
         int alpha = Math.max(8, (int) (view.lookWeight() * 255)) << 24;
         int width = context.getScaledWindowWidth(), height = context.getScaledWindowHeight();
         int y = height * 2 / 3;
+        // Some of the levels are as white as the letters
+        context.fill(0, y - 6, width, y + 40, (int) (view.lookWeight() * 120) << 24);
 
         context.getMatrices().push();
         context.getMatrices().translate(width / 2.0F, y, 0);

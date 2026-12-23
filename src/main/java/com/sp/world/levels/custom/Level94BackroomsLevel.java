@@ -7,7 +7,6 @@ import com.sp.world.events.infinite_grass.InfiniteGrassAmbience;
 import com.sp.world.events.level94.PaperPoliceEvent;
 import com.sp.world.generation.chunk_generator.Level94ChunkGenerator;
 import com.sp.world.generation.chunk_generator.Level94Layout;
-import net.minecraft.util.math.BlockPos;
 import com.sp.world.levels.BackroomsLevel;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -123,12 +122,6 @@ public class Level94BackroomsLevel extends BackroomsLevel {
                     teleport.playerComponent().setShouldNoClip(false);
                     teleport.playerComponent().sync();
                 });
-    }
-
-    // One of the special STOP signs that lead out
-    @Override
-    public BlockPos vistaAnchor(long seed, boolean fromSouth) {
-        return Level94Layout.getSpecialStopSign(0);
     }
 
     @Override

@@ -4,13 +4,10 @@ import com.sp.world.generation.PieceStates;
 import com.sp.world.generation.chunk_generator.Level94Blueprint.Piece;
 import com.sp.world.generation.chunk_generator.Level94Blueprint.Sink;
 import com.sp.init.BackroomsLevels;
-import com.sp.world.levels.BackroomsLevel;
 import com.sp.world.levels.BackroomsRoute;
 import com.sp.world.levels.RouteChain;
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.FallingBlock;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.server.world.ServerWorld;
@@ -32,12 +29,10 @@ public class FunWorldBuilder {
      * North west corner of the maze, at floor level. Far from the lobby at 0, 0.
      */
     public static final BlockPos MAZE_ORIGIN = new BlockPos(2000, 40, 2000);
-    static final Piece VISTA_LIGHT = Piece.of("minecraft:light", "level=15");
-    // What closes a view, so the ones next to it do not show: the sky of its level, or the dark
-    private static final Piece VISTA_SKY = Piece.of("minecraft:blue_ice");
-    private static final Piece VISTA_DARK = Piece.of("minecraft:black_concrete");
+    // What closes a view, so the ones next to it do not show
+    private static final Piece VISTA_END = Piece.of("minecraft:black_concrete");
 
-    // Keeps a chunk loaded while its area is copied, for this many ticks after the last time it was asked for
+    // Keeps a chunk loaded while its area is written, for this many ticks after the last time it was asked for
     private static final ChunkTicketType<ChunkPos> BUILDING = ChunkTicketType.create("spb_fun_building",
             Comparator.comparingLong(ChunkPos::toLong), 40);
 
@@ -76,25 +71,25 @@ public class FunWorldBuilder {
         List<String> levels = stationLevels(VistaPlanner.levelsToShow(chain, BackroomsRoute.ROUTE_LEVEL_IDS),
                 id -> BackroomsLevels.getById(id).map(l -> world.getServer().getWorld(l.getWorldKey()) != null).orElse(false));
         if (!this.slidesQueued || !levels.equals(this.shownLevels)) {
-            this.queueSlides(world, levels);
+            this.queueSlides(levels);
         }
         return this.queue.isDone();
     }
 
     // The views, for the levels whose world exists
-    private void queueSlides(ServerWorld world, List<String> levels) {
+    private void queueSlides(List<String> levels) {
         this.shownLevels = List.copyOf(levels);
         this.slidesQueued = true;
-        // Level by level: the three slides copy the same piece of it, loaded once
         for (int i = 0; i < levels.size(); i++) {
-            BackroomsLevel level = BackroomsLevels.getById(levels.get(i)).orElseThrow();
-            for (SlideColor color : SlideColor.values()) {
-                BlockPos slot = VistaPlanner.slots(color, levels.size()).get(i);
-                boolean north = slot.getZ() < SlidePath.tubeStart(color).getZ();
-                this.queueVista(world.getServer().getWorld(level.getWorldKey()), level.vistaAnchor(world.getSeed(), north), slot,
-                        north, level.rendersSky() ? VISTA_SKY : VISTA_DARK);
-            }
+            // A stop is on the same side of every slide
+            boolean north = isNorth(SlideColor.RED, levels.size(), i);
+            SlideScene scene = SlideScene.of(levels.get(i), north);
+            for (SlideColor color : SlideColor.values()) this.queueVista(scene, VistaPlanner.slots(color, levels.size()).get(i), north);
         }
+    }
+
+    private static boolean isNorth(SlideColor color, int stations, int stop) {
+        return VistaPlanner.slots(color, stations).get(stop).getZ() < SlidePath.tubeStart(color).getZ();
     }
 
     /**
@@ -118,37 +113,27 @@ public class FunWorldBuilder {
                 origin.getX() + maze.blockSize() - 1, origin.getZ() + maze.blockSize() - 1);
     }
 
-    // A copy of a piece of another level, read from its own dimension while the queue works through it, lit from
-    // inside: the FUN dimension has no sky, so without lights the copy would be dark. It writes its whole box, air
-    // included, so it also wipes whatever view stood there before, and closes it with {@code end} but for the side of the tube
-    private void queueVista(ServerWorld source, BlockPos anchor, BlockPos slot, boolean northOfTube, Piece end) {
-        BlockPos from = anchor.add(-VistaPlanner.SIZE_X / 2, -4, -VistaPlanner.SIZE_Z / 2);
-        BlockPos.Mutable read = new BlockPos.Mutable();
-        int minZ = northOfTube ? -1 : 0, maxZ = northOfTube ? VistaPlanner.SIZE_Z - 1 : VistaPlanner.SIZE_Z;
-        this.queue.addLayout(sink -> {
-            for (int dx = -1; dx <= VistaPlanner.SIZE_X; dx++) {
-                for (int dz = minZ; dz <= maxZ; dz++) {
-                    int x = slot.getX() + dx;
-                    int z = slot.getZ() + dz;
-                    if (!sink.contains(x, z)) continue;
-                    boolean side = dx < 0 || dx == VistaPlanner.SIZE_X || dz < 0 || dz == VistaPlanner.SIZE_Z;
-                    for (int dy = -1; dy <= VistaPlanner.SIZE_Y; dy++) {
-                        if (side || dy < 0 || dy == VistaPlanner.SIZE_Y) {
-                            sink.set(x, slot.getY() + dy, z, end);
-                            continue;
-                        }
-                        BlockState state = source.getBlockState(read.set(from.getX() + dx, from.getY() + dy, from.getZ() + dz));
-                        // Purple wool only marks, under the floor, where the rooms of a level go
-                        if (!state.isAir() && state.getFluidState().isEmpty() && !(state.getBlock() instanceof FallingBlock) && !state.isOf(Blocks.PURPLE_WOOL)) {
-                            sink.set(x, slot.getY() + dy, z, PieceStates.toPiece(state));
-                        } else {
-                            sink.set(x, slot.getY() + dy, z, dx % 6 == 3 && dz % 6 == 3 && (dy == 3 || dy == 9) ? VISTA_LIGHT : FunMazeLayout.AIR);
+    // A stage set in its slot. It writes its whole box, air included, so it also wipes whatever stood there before, and
+    // closes it in the dark but for the side of the tube
+    private void queueVista(SlideScene scene, BlockPos slot, boolean north) {
+        int minX = slot.getX() - 1, maxX = slot.getX() + VistaPlanner.SIZE_X;
+        int minZ = slot.getZ() + (north ? -1 : 0), maxZ = slot.getZ() + VistaPlanner.SIZE_Z - (north ? 1 : 0);
+        // Water goes in last: before the pool is closed it would run out of it
+        for (boolean water : new boolean[]{false, true}) {
+            this.queue.addLayout(sink -> {
+                for (int x = minX; x <= maxX; x++) {
+                    for (int z = minZ; z <= maxZ; z++) {
+                        if (!sink.contains(x, z)) continue;
+                        int dx = x - slot.getX(), dz = z - slot.getZ();
+                        boolean side = dx < 0 || dx == VistaPlanner.SIZE_X || dz < 0 || dz == VistaPlanner.SIZE_Z;
+                        for (int dy = -1; dy <= VistaPlanner.SIZE_Y; dy++) {
+                            Piece piece = side || dy < 0 || dy == VistaPlanner.SIZE_Y ? VISTA_END : scene.at(dx, dy, dz);
+                            if (piece.equals(SlideScene.WATER) == water) sink.set(x, slot.getY() + dy, z, piece);
                         }
                     }
                 }
-            }
-        }, slot.getX() - 1, slot.getZ() + minZ, slot.getX() + VistaPlanner.SIZE_X, slot.getZ() + maxZ,
-                (x, z) -> loaded(source, x - slot.getX() + from.getX(), z - slot.getZ() + from.getZ()));
+            }, minX, minZ, maxX, maxZ);
+        }
     }
 
     // Whether the chunks under the 16x16 area from (x, z) are there. Asks for the missing ones, which then load on the

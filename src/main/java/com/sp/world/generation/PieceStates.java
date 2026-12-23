@@ -47,22 +47,6 @@ public final class PieceStates {
         });
     }
 
-    /**
-     * The piece for a block state of the world (the way back of {@link #resolve}).
-     */
-    public static Piece toPiece(BlockState state) {
-        StringBuilder properties = new StringBuilder();
-        for (Property<?> property : state.getProperties()) {
-            if (!properties.isEmpty()) properties.append(',');
-            properties.append(property.getName()).append('=').append(name(state, property));
-        }
-        return Piece.of(Registries.BLOCK.getId(state.getBlock()).toString(), properties.toString());
-    }
-
-    private static <T extends Comparable<T>> String name(BlockState state, Property<T> property) {
-        return property.name(state.get(property));
-    }
-
     private static <T extends Comparable<T>> BlockState with(BlockState state, Property<T> property, String value) {
         return property.parse(value)
                 .map(parsed -> state.with(property, parsed))
