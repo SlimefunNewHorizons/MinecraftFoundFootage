@@ -52,7 +52,7 @@ public final class SlidePath {
     private SlidePath() {}
 
     public static BlockPos tubeStart(SlideColor color) {
-        return new BlockPos(-3000, 200, color.ordinal() * 600);
+        return new BlockPos(-4000, 200, color.ordinal() * 600);
     }
 
     /**

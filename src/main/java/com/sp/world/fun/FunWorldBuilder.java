@@ -12,16 +12,13 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.util.math.BlockBox;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -34,8 +31,6 @@ public class FunWorldBuilder {
      * North west corner of the maze, at floor level. Far from the lobby at 0, 0.
      */
     public static final BlockPos MAZE_ORIGIN = new BlockPos(2000, 40, 2000);
-    static final Piece GLASS = Piece.of("minecraft:glass");
-    static final Piece LAMP = Piece.of("minecraft:shroomlight");
     static final Piece VISTA_LIGHT = Piece.of("minecraft:light", "level=15");
 
     // Keeps a chunk loaded while its area is copied, for this many ticks after the last time it was asked for
@@ -52,7 +47,7 @@ public class FunWorldBuilder {
      * The levels still to come that get a stop and a view along the slides this round (empty before the first).
      */
     private List<String> shownLevels = List.of();
-    // The tubes are in the queue (or already built) since the last clear
+    // The views are in the queue (or already built) since the last clear
     private boolean slidesQueued;
 
     /**
@@ -66,9 +61,10 @@ public class FunWorldBuilder {
     }
 
     /**
-     * Queues the three slide tubes and the views of the levels still to come beside their stops, unless the ones
-     * for those levels already stand or are on their way. They only change with the route, so they go up when the
-     * first player arrives in the lobby, not again for every round: a round only waits for its maze.
+     * Queues the views of the levels still to come beside the stops of the three slides, unless the ones for those
+     * levels already stand or are on their way. The tubes themselves are only drawn, on each computer (see
+     * SlideTubeRenderer). The views only change with the route, so they go up when the first player arrives in the
+     * lobby, not again for every round: a round only waits for its maze.
      *
      * @return whether everything queued is in the world.
      */
@@ -81,11 +77,10 @@ public class FunWorldBuilder {
         return this.queue.isDone();
     }
 
-    // The tubes and their views, for the levels whose world exists
+    // The views, for the levels whose world exists
     private void queueSlides(ServerWorld world, List<String> levels) {
         this.shownLevels = List.copyOf(levels);
         this.slidesQueued = true;
-        for (SlideColor color : SlideColor.values()) queueTube(this.queue, color, SlidePath.ride(color, levels.size()));
         // Level by level: the three slides copy the same piece of it, loaded once
         for (int i = 0; i < levels.size(); i++) {
             BackroomsLevel level = BackroomsLevels.getById(levels.get(i)).orElseThrow();
@@ -115,91 +110,6 @@ public class FunWorldBuilder {
         BlockPos origin = MAZE_ORIGIN;
         this.queue.addLayout(sink -> maze.write(sink, origin), origin.getX(), origin.getZ(),
                 origin.getX() + maze.blockSize() - 1, origin.getZ() + maze.blockSize() - 1);
-    }
-
-    static void queueTube(FunBuildQueue queue, SlideColor color, SlidePath.Ride ride) {
-        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        for (Vec3d point : ride.points()) {
-            minX = Math.min(minX, (int) Math.floor(point.x) - 4);
-            minZ = Math.min(minZ, (int) Math.floor(point.z) - 4);
-            maxX = Math.max(maxX, (int) Math.floor(point.x) + 4);
-            maxZ = Math.max(maxZ, (int) Math.floor(point.z) + 4);
-        }
-        // writeTube looks at the whole ride on every call, and the queue calls the writer once per 16x16 area: run it
-        // once, for the first area, and hand its blocks out to the rest
-        Map<BlockPos, Piece> blocks = new HashMap<>();
-        queue.addLayout(sink -> {
-            if (blocks.isEmpty()) {
-                writeTube(new Sink() {
-                    @Override
-                    public boolean contains(int x, int z) {
-                        return true;
-                    }
-
-                    @Override
-                    public void set(int x, int y, int z, Piece piece) {
-                        blocks.put(new BlockPos(x, y, z), piece);
-                    }
-                }, color, ride);
-            }
-            blocks.forEach((pos, piece) -> sink.set(pos.getX(), pos.getY(), pos.getZ(), piece));
-        }, minX, minZ, maxX, maxZ);
-    }
-
-    /**
-     * The tube of a slide: an octagon around the ride, 3 wide inside, in two-tone spiral stripes of its colour,
-     * dim lamps in the floor (none in the dark first stretch) and glass on the window side at every stop.
-     */
-    public static void writeTube(Sink sink, SlideColor color, SlidePath.Ride ride) {
-        Piece solid = FunLobbyLayout.entrancePiece(color), stripe = FunLobbyLayout.stripePiece(color);
-        List<Vec3d> points = ride.points();
-        // Every block near the ride is decided by one slice only: the one whose plane it is closest to. Its place
-        // in that slice (across s, up u, measured from the exact point) says inside, wall or nothing. The wall band
-        // is a whole block thick, so every line out of the tube meets a wall block: no holes, whatever the curve.
-        Map<BlockPos, double[]> nearest = new HashMap<>();
-        for (int i = 0; i < points.size(); i++) {
-            Vec3d p = points.get(i);
-            double a = ride.headings().get(i), cos = Math.cos(a), sin = Math.sin(a);
-            BlockPos c = BlockPos.ofFloored(p);
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dz = -3; dz <= 3; dz++) {
-                    for (int dy = -3; dy <= 3; dy++) {
-                        double vx = c.getX() + dx + 0.5 - p.x, vy = c.getY() + dy + 0.5 - p.y, vz = c.getZ() + dz + 0.5 - p.z;
-                        double along = Math.abs(vx * cos + vz * sin), s = vx * sin - vz * cos;
-                        if (along > 1.5 || Math.abs(s) > 3 || Math.abs(vy) > 3) continue;
-                        BlockPos at = new BlockPos(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                        double[] best = nearest.get(at);
-                        if (best == null || along < best[0]) nearest.put(at, new double[]{along, s, vy, i});
-                    }
-                }
-            }
-        }
-        for (Map.Entry<BlockPos, double[]> entry : nearest.entrySet()) {
-            double s = entry.getValue()[1], u = entry.getValue()[2];
-            int i = (int) entry.getValue()[3];
-            boolean inside = Math.abs(s) <= 1.5 && Math.abs(u) <= 1.5 && Math.abs(s) + Math.abs(u) <= 2.6;
-            boolean wall = !inside && Math.abs(s) <= 2.6 && Math.abs(u) <= 2.5 && Math.abs(s) + Math.abs(u) <= 3.7;
-            if (!inside && !wall) continue;
-            BlockPos at = entry.getKey();
-            if (inside) {
-                sink.set(at.getX(), at.getY(), at.getZ(), FunMazeLayout.AIR);
-                continue;
-            }
-            int window = 0;
-            for (SlidePath.Stop stop : ride.stops()) {
-                if (i >= stop.start() - 3 && i < stop.end() + 3) window = stop.side();
-            }
-            Piece piece;
-            if (window != 0 && s * window >= 1.5 && Math.abs(u) <= 1.5) {
-                piece = GLASS;
-            } else if (u < -1.5 && Math.abs(s) < 0.7 && i >= 10 && i % 20 == 0) {
-                piece = LAMP;
-            } else {
-                int octant = (int) Math.round(Math.atan2(u, s) / (Math.PI / 4));
-                piece = Math.floorMod(i / 6 + octant, 2) == 0 ? solid : stripe;
-            }
-            sink.set(at.getX(), at.getY(), at.getZ(), piece);
-        }
     }
 
     // A copy of a piece of another level, read from its own dimension while the queue works through it, lit from
