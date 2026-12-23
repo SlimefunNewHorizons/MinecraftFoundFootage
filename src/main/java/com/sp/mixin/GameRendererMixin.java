@@ -9,6 +9,7 @@ import com.sp.render.camera.CutsceneManager;
 import com.sp.entity.custom.SlideSeatEntity;
 import com.sp.render.hud.SlideTitleHud;
 import com.sp.world.fun.SlideCamera;
+import com.sp.world.fun.SlideLook;
 import com.sp.util.MathStuff;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import net.minecraft.client.MinecraftClient;
@@ -42,6 +43,9 @@ public abstract class GameRendererMixin {
 
     @Unique
     private static final Identifier warpEntity = new Identifier("spbrevamped", "warp_player");
+
+    @Unique
+    private final SlideLook slideLook = new SlideLook();
 
     @Unique
     private float smoothPitch = 0.0f;
@@ -83,10 +87,10 @@ public abstract class GameRendererMixin {
             SlideCamera.View view = SlideTitleHud.view(seat, tickDelta);
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(view.roll()));
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(view.bump()));
-            if (view.lookWeight() > 0) {
-                player.setYaw(MathHelper.lerpAngleDegrees(view.lookWeight(), player.getYaw(), view.lookYaw()));
-                player.setPitch(MathHelper.lerp(view.lookWeight(), player.getPitch(), view.lookPitch()));
-            }
+            player.setYaw(player.getYaw() + this.slideLook.turnYaw(player.getYaw(), view));
+            player.setPitch(player.getPitch() + this.slideLook.turnPitch(player.getPitch(), view));
+        } else {
+            this.slideLook.reset();
         }
     }
 

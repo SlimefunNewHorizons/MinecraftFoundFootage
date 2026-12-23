@@ -2,6 +2,7 @@ package com.sp.world.fun;
 
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,30 @@ public class SlideCameraTest {
             assertTrue(look.dotProduct(toView) >= Math.cos(Math.toRadians(10)), "looks at view " + k);
             for (double t = s.start(); t < s.end(); t += 1) {
                 assertTrue(Math.abs(SlideCamera.at(ride, t + 1).lookWeight() - SlideCamera.at(ride, t).lookWeight()) <= 0.15001);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("After a stop the rider looks where they did before it, moved by their own mouse only, at any frame rate")
+    void looksBackAfterStop() {
+        SlidePath.Ride ride = SlidePath.ride(SlideColor.RED, 3);
+        for (double frame : new double[]{0.05, 0.37, 1}) {
+            for (SlidePath.Stop s : ride.stops()) {
+                SlideLook look = new SlideLook();
+                float yaw = -90, pitch = 19, mouse = 0;
+                for (double t = s.start() - 5; t < s.end() + 5; t += frame) {
+                    if (mouse < 12) {
+                        mouse++;
+                        yaw++;
+                    }
+                    SlideCamera.View view = SlideCamera.at(ride, t);
+                    yaw += look.turnYaw(yaw, view);
+                    pitch += look.turnPitch(pitch, view);
+                    if (view.lookWeight() == 1) assertEquals(0, MathHelper.wrapDegrees(yaw - view.lookYaw()), 1e-3);
+                }
+                assertEquals(-78, yaw, 0.01);
+                assertEquals(19, pitch, 0.01);
             }
         }
     }
