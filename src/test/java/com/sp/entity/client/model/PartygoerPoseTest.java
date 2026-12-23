@@ -148,7 +148,7 @@ public class PartygoerPoseTest {
             pose = PartygoerPose.next(pose, new Input(State.CHASE, t > 60 && t < 83 ? (t - 61) * DUCK : NO_DOOR, false, t, walked, speed, 0, 0));
             List<Vector3f> balloon = this.drawn(pose, "balloons");
             Vector3f tail = lowest(balloon), string = middle(balloon).sub(tail).normalize();
-            for (String bone : new String[]{"right_arm", "torso", "neck", "head", "jaw"}) {
+            for (String bone : new String[]{"right_arm", "torso", "neck", "head", "open_head", "jaw"}) {
                 for (Vector3f corner : this.drawn(pose, bone)) {
                     float along = Math.max(0, Math.min(1.2F, corner.sub(tail, new Vector3f()).dot(string)));
                     float off = 16 * corner.distance(string.mul(along, new Vector3f()).add(tail));
@@ -195,7 +195,7 @@ public class PartygoerPoseTest {
             if (pose != null) {
                 for (String bone : PartygoerMesh.BONES.keySet()) {
                     // The jerks of the head are meant to be sudden
-                    if (List.of("head", "jaw", "teeth_upper", "teeth_lower", "right_hand", "right_bristles").contains(bone)) continue;
+                    if (List.of("head", "chin", "open_head", "jaw", "teeth_upper", "teeth_lower", "right_hand", "right_bristles").contains(bone)) continue;
                     float moved = middle(this.drawn(pose, bone)).distance(middle(this.drawn(next, bone)));
                     assertTrue(moved < 0.2F, bone + " jumps " + moved + " blocks at " + age);
                 }
@@ -229,15 +229,30 @@ public class PartygoerPoseTest {
     }
 
     @Test
+    @DisplayName("The shut smile and the open mouth are two faces: it always wears one, never both, never neither")
+    void wearsOneFaceAtATime() {
+        PartygoerPose pose = null;
+        for (int t = 0; t < 120; t++) {
+            boolean chase = t >= 40 && t < 80;
+            pose = PartygoerPose.next(pose, still(chase ? State.CHASE : State.LOBBY, false, t));
+            boolean open = pose.angle("jaw", 0) > 0.01F;
+            for (String bone : new String[]{"head", "chin"}) assertEquals(open, this.drawn(pose, bone).isEmpty(), bone + " at " + t);
+            for (String bone : new String[]{"open_head", "jaw", "teeth_upper", "teeth_lower"}) assertEquals(!open, this.drawn(pose, bone).isEmpty(), bone + " at " + t);
+            if (t == 39 || t == 119) assertFalse(open, "shut in the lobby");
+            if (t == 79) assertTrue(open, "open after someone");
+        }
+    }
+
+    @Test
     @DisplayName("It runs standing tall, the smile open, as high as when it stands: on bent knees only under a door")
     void runsStandingTall() {
-        float standing = middle(this.drawn(PartygoerPose.next(null, still(State.CHASE, false, 0)), "head")).y;
+        float standing = middle(this.drawn(PartygoerPose.next(null, still(State.CHASE, false, 0)), "open_head")).y;
         for (int t = 30; t < 60; t++) {
             PartygoerPose pose = run(State.CHASE, null, 0, t);
             assertTrue(pose.angle("jaw", 0) > 0.3F);
             float lean = pose.angle("waist", 0) + pose.angle("torso", 0);
             assertTrue(lean > 0.05F && lean < 0.3F, "leans " + lean + " at " + t);
-            float head = middle(this.drawn(pose, "head")).y;
+            float head = middle(this.drawn(pose, "open_head")).y;
             assertTrue(head > standing - 0.25F, "head " + (standing - head) + " blocks lower at " + t);
         }
     }
@@ -323,10 +338,11 @@ public class PartygoerPoseTest {
             State state = t % 2 == 0 ? State.LOBBY : State.CHASE;
             PartygoerPose pose = PartygoerPose.next(null, new Input(state, t % 3 == 0 ? 1 : NO_DOOR, false, t, t * RUN, RUN, 50, -20));
             assertEquals(Math.toRadians(50), pose.angle("head", 1), 0.001);
-            for (String bone : new String[]{"head", "balloons"}) {
+            for (String[] turned : new String[][]{{state == State.LOBBY ? "head" : "open_head", "head"}, {"balloons", "balloons"}}) {
+                String bone = turned[0], joint = turned[1];
                 float[] quads = PartygoerMesh.BONES.get(bone).quads();
                 List<Vector3f> corners = this.drawn(pose, bone);
-                Quaternionf turn = new Quaternionf().rotationZYX(pose.angle(bone, 2), pose.angle(bone, 1), pose.angle(bone, 0));
+                Quaternionf turn = new Quaternionf().rotationZYX(pose.angle(joint, 2), pose.angle(joint, 1), pose.angle(joint, 0));
                 for (int i = 1; i < corners.size(); i += 50) {
                     Vector3f wanted = turn.transform(new Vector3f(quads[i * 8] - quads[0], quads[i * 8 + 1] - quads[1], quads[i * 8 + 2] - quads[2])).div(16);
                     Vector3f got = corners.get(i).sub(corners.get(0), new Vector3f());

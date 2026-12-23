@@ -20,7 +20,7 @@ public class CatchCutscene {
     /**
      * Where the upper teeth of a grabbing partygoer are, in blocks from its feet.
      */
-    public static final double MOUTH_FORWARD = 0.48, MOUTH_HEIGHT = 2.2;
+    public static final double MOUTH_FORWARD = 0.48, MOUTH_HEIGHT = 2.32;
 
     /**
      * Where the camera is at one moment, in degrees.

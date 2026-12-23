@@ -49,6 +49,8 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
     private final ModelPart torso;
     private final ModelPart neck;
     private final ModelPart head;
+    private final ModelPart openHead;
+    private final ModelPart jaw;
     private final ModelPart rightArm;
     private final ModelPart rightForearm;
     private final ModelPart rightFist;
@@ -76,6 +78,8 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
         this.torso = this.waist.getChild("torso");
         this.neck = this.torso.getChild("neck");
         this.head = this.neck.getChild("head");
+        this.openHead = this.neck.getChild("open_head");
+        this.jaw = this.openHead.getChild("jaw");
         this.rightArm = this.torso.getChild("right_arm");
         this.rightForearm = this.rightArm.getChild("right_forearm");
         this.rightFist = this.rightForearm.getChild("right_fist");
@@ -141,6 +145,12 @@ public class PartygoerModel extends EntityModel<PartygoerEntity> {
         // It keeps its eyes on you whatever its body does, and the balloon floats up
         turnInWorld(this.head, this.waist, this.torso, this.neck);
         turnInWorld(this.balloons, this.waist, this.torso, this.rightArm, this.rightForearm, this.rightFist);
+
+        // The shut smile is a face of its own: another one, all teeth, takes its place when the jaw drops
+        boolean open = this.jaw.pitch > 0.01F;
+        this.openHead.copyTransform(this.head);
+        this.openHead.visible = open;
+        this.head.visible = !open;
 
         // It lets go of the balloon to grab with both hands
         boolean grabbing = pose.in().grabbing();
