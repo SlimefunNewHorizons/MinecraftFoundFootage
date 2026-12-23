@@ -34,6 +34,7 @@ public final class ModTestRunner {
             com.sp.world.fun.FunMazeLayoutTest.class,
             com.sp.world.fun.FunBuildQueueTest.class,
             com.sp.world.fun.SlideSceneTest.class,
+            com.sp.render.camera.CatchCutsceneTest.class,
             com.sp.world.fun.PartygoerSpacingTest.class,
             com.sp.world.fun.FunRoundTest.class,
             com.sp.render.hud.FunCoinHudTest.class,

@@ -3,31 +3,37 @@ package com.sp.render.camera;
 import com.sp.world.fun.CatchPose;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * What the victim sees when a partygoer catches them, in three short shots:
- * <ol>
- *     <li>Through their own eyes, depending on where it came from: its smile filling the view (front), the head
- *     snapping round to it (back), yanked to one side (left or right), and looking up at it bending down when they
- *     were crouching.</li>
- *     <li>From the side, both of them, the partygoer holding on.</li>
- *     <li>Its smile, close and from below.</li>
- * </ol>
- * Real time, ticked every frame by the {@link CutsceneManager}, like the other cutscenes.
+ * What the victim sees when a partygoer catches them, all through their own eyes and in one movement: the head snaps
+ * round to it (yanked, if it came from a side), it lifts them struggling to its smile, and the open mouth comes over
+ * them.
+ * <p>
+ * Real time, ticked every frame by the {@link CutsceneManager}, like the other cutscenes. The camera stays the
+ * player's own, only moved (see CameraMixin), so there is none to give back when it ends.
  */
 public class CatchCutscene {
     public static final long DURATION_MS = 2500;
+    /**
+     * Where the upper teeth of a grabbing partygoer are, in blocks from its feet.
+     */
+    public static final double MOUTH_FORWARD = 0.48, MOUTH_HEIGHT = 2.2;
+
+    /**
+     * Where the camera is at one moment, in degrees.
+     */
+    public record View(Vec3d position, float yaw, float pitch, float roll) {}
 
     private long startTime = -1;
     private int entityId;
     private CatchPose pose;
-    private ItemEntity camera;
     private Vec3d feet;
-    private float startYaw;
+    private float startYaw, startPitch;
+    @Nullable
+    private View view;
 
     public void play(MinecraftClient client, int entityId, CatchPose pose) {
         if (client.player == null || client.world == null) return;
@@ -35,12 +41,20 @@ public class CatchCutscene {
         this.pose = pose;
         this.feet = client.player.getPos();
         this.startYaw = client.player.getYaw();
-        this.camera = new ItemEntity(client.world, this.feet.x, this.feet.y, this.feet.z, ItemStack.EMPTY);
+        this.startPitch = client.player.getPitch();
         this.startTime = System.currentTimeMillis();
     }
 
     public boolean isPlaying() {
         return this.startTime >= 0;
+    }
+
+    /**
+     * Where the camera is now, or null when it is nobody's business but the player's.
+     */
+    @Nullable
+    public View view() {
+        return this.view;
     }
 
     /**
@@ -50,95 +64,61 @@ public class CatchCutscene {
         if (!this.isPlaying()) return false;
         float progress = (System.currentTimeMillis() - this.startTime) / (float) DURATION_MS;
         Entity partygoer = client.world == null ? null : client.world.getEntityById(this.entityId);
-        if (progress >= 1 || client.player == null || partygoer == null) {
-            this.stop(client, manager);
+        // Moved away by the server: dead already, and holding them here would drag them back out of the lobby
+        if (progress >= 1 || partygoer == null || client.player == null || !client.player.getPos().isInRange(this.feet, 1)) {
+            this.startTime = -1;
+            this.view = null;
+            client.options.hudHidden = false;
+            manager.isPlaying = false;
+            manager.cameraRotZ = 0;
             return false;
         }
 
         client.player.setPosition(this.feet);
         client.player.setVelocity(Vec3d.ZERO);
-        double eye = this.pose.crouching() ? 1.27 : client.player.getStandingEyeHeight();
-        Vec3d victimEye = this.feet.add(0, eye, 0);
-        // The partygoer is 2.5 blocks tall; crouching it bends down to the player's height
-        Vec3d face = partygoer.getPos().add(0, this.pose.crouching() ? 1.25 : 2.15, 0);
-
-        Vec3d position;
-        Vec3d lookAt;
-        float roll = 0;
-        if (progress < 0.45F) {
-            float t = progress / 0.45F;
-            position = victimEye;
-            lookAt = face;
-            float lookYaw = yawTowards(victimEye, face);
-            float yaw = switch (this.pose.side()) {
-                // The head snaps round
-                case BACK -> lerpAngle(easeOut(Math.min(1, t / 0.3F)), this.startYaw, lookYaw);
-                case LEFT, RIGHT -> lerpAngle(easeOut(Math.min(1, t / 0.4F)), this.startYaw, lookYaw);
-                case FRONT -> lookYaw;
-            };
-            if (this.pose.side() == CatchPose.Side.FRONT) {
-                // The smile fills the view
-                position = victimEye.lerp(face, 0.55 * easeOut(t));
-            }
-            if (this.pose.side() == CatchPose.Side.LEFT || this.pose.side() == CatchPose.Side.RIGHT) {
-                roll = (this.pose.side() == CatchPose.Side.LEFT ? 18 : -18) * (1 - t * 0.5F);
-            }
-            roll += MathHelper.sin(t * 60) * 2 * (1 - t);
-            this.place(client, position, yaw, pitchTowards(position, lookAt));
-        } else if (progress < 0.75F) {
-            // From the side, both of them
-            Vec3d middle = victimEye.add(face).multiply(0.5);
-            Vec3d across = face.subtract(victimEye).multiply(1, 0, 1);
-            Vec3d side = across.lengthSquared() < 1e-4 ? new Vec3d(1, 0, 0) : new Vec3d(-across.z, 0, across.x).normalize();
-            position = middle.add(side.multiply(3)).add(0, 0.6, 0);
-            this.place(client, position, yawTowards(position, middle), pitchTowards(position, middle));
-        } else {
-            // Its smile, close and from below
-            Vec3d out = victimEye.subtract(face).multiply(1, 0, 1);
-            out = out.lengthSquared() < 1e-4 ? new Vec3d(0, 0, 1) : out.normalize();
-            position = face.add(out.multiply(0.8)).add(0, -0.5, 0);
-            this.place(client, position, yawTowards(position, face), pitchTowards(position, face));
-        }
+        Vec3d eye = this.feet.add(0, this.pose.crouching() ? 1.27 : client.player.getStandingEyeHeight(), 0);
+        this.view = view(progress, this.pose.side(), eye, this.startYaw, this.startPitch, partygoer.getLerpedPos(client.getTickDelta()));
 
         client.options.hudHidden = true;
         manager.isPlaying = true;
-        manager.cameraRotZ = roll;
+        manager.cameraRotZ = this.view.roll();
         return true;
     }
 
-    private void place(MinecraftClient client, Vec3d position, float yaw, float pitch) {
-        this.camera.refreshPositionAndAngles(position.x, position.y, position.z, yaw, pitch);
-        client.cameraEntity = this.camera;
+    static Vec3d mouth(Vec3d victim, Vec3d partygoer) {
+        return partygoer.add(towards(partygoer, victim).multiply(MOUTH_FORWARD)).add(0, MOUTH_HEIGHT, 0);
     }
 
-    private void stop(MinecraftClient client, CutsceneManager manager) {
-        if (this.camera != null) {
-            this.camera.remove(Entity.RemovalReason.DISCARDED);
-            this.camera = null;
-        }
-        if (client.player != null && client.cameraEntity == this.camera) {
-            client.cameraEntity = client.player;
-        }
-        client.options.hudHidden = false;
-        manager.isPlaying = false;
-        manager.cameraRotZ = 0;
-        this.startTime = -1;
+    static View view(float progress, CatchPose.Side side, Vec3d eye, float startYaw, float startPitch, Vec3d partygoer) {
+        float turn = easeOut(MathHelper.clamp(progress / 0.2F, 0, 1));
+        float lift = smooth(MathHelper.clamp((progress - 0.12F) / 0.55F, 0, 1));
+        float bite = smooth(MathHelper.clamp((progress - 0.8F) / 0.2F, 0, 1));
+
+        Vec3d mouth = mouth(eye, partygoer);
+        Vec3d back = towards(partygoer, eye);
+        Vec3d held = mouth.add(back.multiply(0.5)).add(0, -0.12, 0);
+        Vec3d position = eye.lerp(held, lift).lerp(mouth.add(back.multiply(0.25)), bite);
+
+        Vec3d look = mouth.subtract(position);
+        float yaw = (float) (MathHelper.atan2(look.z, look.x) * MathHelper.DEGREES_PER_RADIAN) - 90;
+        float pitch = (float) -(MathHelper.atan2(look.y, look.horizontalLength()) * MathHelper.DEGREES_PER_RADIAN);
+        float yank = side == CatchPose.Side.LEFT ? 18 : side == CatchPose.Side.RIGHT ? -18 : 0;
+        float struggle = 3 * MathHelper.sin(progress * 55) * MathHelper.sin(MathHelper.PI * progress);
+        return new View(position, startYaw + MathHelper.wrapDegrees(yaw - startYaw) * turn, MathHelper.lerp(turn, startPitch, pitch),
+                yank * MathHelper.sin(MathHelper.PI * Math.min(1, progress / 0.5F)) + struggle);
     }
 
-    private static float yawTowards(Vec3d from, Vec3d to) {
-        return (float) (MathHelper.atan2(to.z - from.z, to.x - from.x) * MathHelper.DEGREES_PER_RADIAN) - 90.0F;
-    }
-
-    private static float pitchTowards(Vec3d from, Vec3d to) {
-        double horizontal = Math.sqrt((to.x - from.x) * (to.x - from.x) + (to.z - from.z) * (to.z - from.z));
-        return (float) -(MathHelper.atan2(to.y - from.y, horizontal) * MathHelper.DEGREES_PER_RADIAN);
-    }
-
-    private static float lerpAngle(float t, float from, float to) {
-        return from + MathHelper.wrapDegrees(to - from) * t;
+    // One block from the first to the second, level
+    private static Vec3d towards(Vec3d from, Vec3d to) {
+        Vec3d way = to.subtract(from).multiply(1, 0, 1);
+        return way.lengthSquared() < 1e-4 ? new Vec3d(0, 0, 1) : way.normalize();
     }
 
     private static float easeOut(float t) {
         return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
+    private static float smooth(float t) {
+        return t * t * (3 - 2 * t);
     }
 }

@@ -75,6 +75,8 @@ public abstract class GameRendererMixin {
 
                 if (ConfigStuff.enableRealCamera && !cutsceneManager.isPlaying && client.getCameraEntity() == player) {
                     matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(CameraRoll.doCameraRoll(player, tickDelta)));
+                } else if (cutsceneManager.catchCutscene.isPlaying()) {
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(cutsceneManager.cameraRotZ));
                 } else if (cutsceneManager.isPlaying) {
                     matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(cutsceneManager.cameraRotZ));
                 }
@@ -111,7 +113,7 @@ public abstract class GameRendererMixin {
 
         PlayerEntity player = this.client.player;
 
-        if(player != null && ConfigStuff.enableSmoothCamera && client.options.getPerspective() == Perspective.FIRST_PERSON){
+        if(player != null && this.smoothsCamera()){
             this.smoothPitch = MathStuff.Lerp(this.smoothPitch, deg, ConfigStuff.cameraSmoothing, client.getLastFrameDuration());
             return this.smoothPitch;
         } else {
@@ -129,14 +131,22 @@ public abstract class GameRendererMixin {
 
         PlayerEntity player = this.client.player;
 
-        if(player != null && ConfigStuff.enableSmoothCamera && client.options.getPerspective() == Perspective.FIRST_PERSON){
-            this.smoothYaw = MathStuff.Lerp(this.smoothYaw, deg, ConfigStuff.cameraSmoothing, client.getLastFrameDuration());
+        if(player != null && this.smoothsCamera()){
+            // The short way round: a teleport can change the yaw by whole turns
+            this.smoothYaw = MathStuff.Lerp(deg + MathHelper.wrapDegrees(this.smoothYaw - deg), deg, ConfigStuff.cameraSmoothing, client.getLastFrameDuration());
             return this.smoothYaw;
         } else {
             this.smoothYaw = deg;
         }
 
         return deg;
+    }
+
+    // The catch moves the camera itself, frame by frame
+    @Unique
+    private boolean smoothsCamera() {
+        return ConfigStuff.enableSmoothCamera && client.options.getPerspective() == Perspective.FIRST_PERSON
+                && !SPBRevampedClient.getCutsceneManager().catchCutscene.isPlaying();
     }
 
     /// Why are we doing this. Why are we overwriting this method? Space please tell me? best of wishes -Chaos

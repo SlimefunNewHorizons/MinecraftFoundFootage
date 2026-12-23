@@ -21,6 +21,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
@@ -318,6 +319,9 @@ public class FunBackroomsLevel extends BackroomsLevel {
         if (!this.round.canSlide(player.getUuid()) || !this.catching.add(player.getUuid())) return;
         CatchPose pose = CatchPose.classify(player.getYaw(), player.getPos(), partygoer.getPos(), player.isSneaking());
         partygoer.setCatchPose(pose);
+        // Face to face: it ran at them, but it may have come round a corner
+        partygoer.setHeadYaw((float) (MathHelper.atan2(player.getZ() - partygoer.getZ(), player.getX() - partygoer.getX()) * MathHelper.DEGREES_PER_RADIAN) - 90);
+        partygoer.setYaw(partygoer.getHeadYaw());
         SPBRevamped.sendFunCatchPacket(player, partygoer.getId(), pose);
         TickScheduler.SERVER.schedule(CATCH_TICKS, () -> {
             partygoer.setCatchPose(null);
