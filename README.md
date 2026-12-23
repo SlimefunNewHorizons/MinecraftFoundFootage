@@ -46,14 +46,14 @@ you **get up** with a short animation.
 
 1. **The lobby.** A party room with tables, cakes, confetti and balloons. The Partygoers follow you around, but never
    come closer than 3 blocks. Here you are safe.
-2. **The slides.** Three closed slides: red, blue and yellow. While you slide down, the windows show the levels still
-   to come, with their exits. Nothing tells you which one is the way out. Every slide drops you somewhere random in
-   the maze.
+2. **The slides.** Three closed slides: red, blue and yellow. While you slide down, every window shows a small set
+   of one of the levels still to come, with its name on the screen. Every slide drops you somewhere random in the maze.
 3. **The maze.** Corridors and doors. Doors only lead to safe rooms with cupcakes: eating one gives Speed II for 8
    seconds. Close the doors behind you to stay safe.
 4. **The music.** While the happy music plays, the Partygoers are frozen. When it cuts out with a record scratch, the
-   chase music starts and they run at you. They only go through open doors, crouching. If you lock yourself in, they
-   open a door.
+   chase music starts and they run at you, standing tall, with their mouths wide open. They only go through open
+   doors: there they duck, lean on the wall with their free hand and leave a bloody handprint. If you lock yourself in,
+   they open a door.
 5. **The coins.** Collect **5 coins per player** together. The counter is on the left of the screen. With all of them
    the whole group leaves to the next level.
 6. **Caught.** A catch animation plays, different from the front, from behind, from the sides or while crouching.
