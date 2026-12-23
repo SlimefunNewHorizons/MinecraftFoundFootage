@@ -21,6 +21,17 @@ public class SodiumGBufferTest {
         assertEquals(1, fsh.split("void main\\(\\)", -1).length - 1, "one main");
     }
 
+    // Derivatives are undefined once a neighbour pixel is discarded, and a mipmapped texture() uses them too: the pixels
+    // along every cut out edge, and so along the border of every grass block, came out black
+    @Test
+    public void readsTexturesAndNormalsBeforeDiscarding() {
+        String fsh = SodiumGBuffer.patch(SodiumGBuffer.FRAGMENT, FSH);
+        String main = fsh.substring(fsh.lastIndexOf("void main()"));
+        String after = main.substring(main.indexOf("spb_sodiumMain();"));
+        assertTrue(main.contains("texture(") && main.contains("dFdx("));
+        assertFalse(after.contains("texture(") || after.contains("dFdx(") || after.contains("dFdy("), after);
+    }
+
     // The compatibility buffer is painted last, over everything: terrain left in it hides every entity and all water in front
     @Test
     public void terrainStaysOutOfTheCompatibilityBuffer() {

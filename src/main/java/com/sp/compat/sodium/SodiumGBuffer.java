@@ -79,13 +79,18 @@ public final class SodiumGBuffer {
             layout(location = 5) out vec4 spb_fragLightMap;
 
             void main() {
-                // Sodium's own color; it also discards the cut out pixels
+                // Before Sodium's part, which discards the cut out pixels: next to a discarded pixel derivatives are
+                // undefined, and a mipmapped texture needs them too. Read later, every cut out edge is a dashed black line
+                vec4 texel = texture(u_BlockTex, v_TexCoord, v_MaterialMipBias);
+                // Sodium has no normals: a block face is flat, so the screen derivatives give it exactly
+                vec3 normal = normalize(cross(dFdx(spb_ViewPos), dFdy(spb_ViewPos)));
+                // Sodium's own color
                 spb_sodiumMain();
                 // Location 0 is the compatibility buffer of the deferred renderer, painted last over everything:
                 // terrain left there would hide the entities and the water in front of it
                 if (spb_Deferred == 1) fragColor = vec4(0.0);
 
-                vec4 albedo = texture(u_BlockTex, v_TexCoord, v_MaterialMipBias);
+                vec4 albedo = texel;
                 albedo.rgb *= spb_VertexColor.rgb * spb_VertexColor.a;
                 // 3 is BLOCK_TRANSLUCENT, the only material of translucent blocks without Sodium
                 int material = spb_Translucent == 1 ? 3 : int(spb_Material);
@@ -93,12 +98,11 @@ public final class SodiumGBuffer {
                 // The emergency light glows on its own (EMERGENCY_LIGHT in warp_solid)
                 if (material == 19) {
                     lightMap = vec4(1.0);
-                    albedo = texture(u_BlockTex, v_TexCoord, v_MaterialMipBias);
+                    albedo = texel;
                 }
 
                 spb_fragAlbedo = vec4(albedo.rgb, spb_Translucent == 1 ? albedo.a : 1.0);
-                // Sodium has no normals: a block face is flat, so the screen derivatives give it exactly
-                spb_fragNormal = vec4(normalize(cross(dFdx(spb_ViewPos), dFdy(spb_ViewPos))), 1.0);
+                spb_fragNormal = vec4(normal, 1.0);
                 spb_fragMaterial = ivec4(material, 0, 0, 1);
                 spb_fragLightSampler = vec4(spb_LightCoord, 0.0, 1.0);
                 spb_fragLightMap = lightMap;
