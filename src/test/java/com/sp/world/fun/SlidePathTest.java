@@ -143,4 +143,18 @@ public class SlidePathTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("The tube never bends tighter than its own width, not even leaving a stop")
+    void gentleBends() {
+        for (SlideColor color : SlideColor.values()) {
+            SlidePath.Ride ride = SlidePath.ride(color, 3);
+            for (int i = 1; i < ride.points().size() - 1; i++) {
+                double turn = Math.abs(ride.headings().get(i) - ride.headings().get(i - 1));
+                turn = Math.min(turn, 2 * Math.PI - turn);
+                double moved = ride.points().get(i + 1).subtract(ride.points().get(i - 1)).horizontalLength() / 2;
+                assertTrue(turn < 0.02 || moved / turn > 2, "bends within " + moved / turn + " blocks at " + i);
+            }
+        }
+    }
 }

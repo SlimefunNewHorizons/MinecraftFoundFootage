@@ -23,7 +23,7 @@ public final class SlidePath {
     public static final int ENTRY_TICKS = 20;
     public static final int STOP_TICKS = 48;
     private static final int DARK_TICKS = 10;
-    private static final int CRUISE_TICKS = 24;
+    private static final double CRUISE_LENGTH = 11.5;
     private static final int DROP_TICKS = 32;
     private static final double WIGGLE = 2.5;
     private static final double SPIRAL_RADIUS = 6;
@@ -135,12 +135,18 @@ public final class SlidePath {
 
         // A bump to one side and back to the line, so the tube curves left then right (or the other way)
         void cruise(int sign) {
-            for (int k = 0; k < CRUISE_TICKS; k++) {
+            // By length, not by time: leaving a stop slowly, the tube must not turn any sharper
+            for (double x = 0; x < CRUISE_LENGTH; ) {
                 this.ease(0.6);
-                double dz = sign * WIGGLE * (Math.cos(MathHelper.TAU * k / CRUISE_TICKS) - Math.cos(MathHelper.TAU * (k + 1) / CRUISE_TICKS)) / 2;
-                double dx = Math.sqrt(Math.max(1e-6, this.speed * this.speed - dz * dz));
-                this.step(dx, this.speed * 0.35, dz);
+                double dx = this.speed;
+                for (int k = 0; k < 4; k++) dx *= this.speed / Math.hypot(dx, bump(x + dx) - bump(x));
+                this.step(dx, this.speed * 0.35, sign * (bump(x + dx) - bump(x)));
+                x += dx;
             }
+        }
+
+        private static double bump(double x) {
+            return WIGGLE * (1 - Math.cos(MathHelper.TAU * Math.min(1, x / CRUISE_LENGTH))) / 2;
         }
 
         void stop(int side) {
