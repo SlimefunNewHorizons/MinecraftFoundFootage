@@ -18,6 +18,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -307,9 +308,10 @@ public class PartygoerEntity extends PathAwareEntity {
         }
     }
 
+    // Nothing hurts it, not even a player in creative. Only /kill and the void
     @Override
     public boolean isInvulnerableTo(DamageSource damageSource) {
-        return !damageSource.isSourceCreativePlayer();
+        return !damageSource.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY);
     }
 
     // The game stops drawing an entity when this box leaves the view, and the hitbox ends below the head
