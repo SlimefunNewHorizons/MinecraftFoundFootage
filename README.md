@@ -249,3 +249,5 @@ GNU General Public License v3.0. See [LICENSE](https://github.com/SlimefunNewHor
 ---
 
 > *"You're not alone in the Backrooms... something is watching you."*
+
+**Support this version:** [Ko-fi of Chagui68](https://ko-fi.com/chagui68)

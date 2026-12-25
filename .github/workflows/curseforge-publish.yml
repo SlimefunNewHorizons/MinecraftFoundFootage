@@ -1,0 +1,64 @@
+# Uploads the newest version on Modrinth to CurseForge, where it goes straight to review.
+#
+# It only runs by hand: moderators have rejected this mod because it downloads voice models, so a person
+# decides when to send a version. The page must keep saying what is downloaded, why and from where.
+# It never runs on pull requests: a fork could change this file and read the token.
+# The page of the project (name, logo, description) can only be edited on https://authors.curseforge.com.
+# To try it: Actions > this workflow > Run workflow, with dry_run on.
+name: Publish to CurseForge
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check everything, upload nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash # stops when any part of a pipe fails
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: 1904413
+      MODRINTH_PROJECT: found-footage-with-ai
+      # One name of each kind: Minecraft, loader, Java and the two sides that need the mod.
+      TAGS: '1.20.1,Fabric,Java 17,Client,Server'
+    steps:
+      - name: Get the newest version from Modrinth
+        run: |
+          curl -sS --fail -A "$GITHUB_REPOSITORY" "https://api.modrinth.com/v2/project/$MODRINTH_PROJECT/version" | jq 'max_by(.date_published)' > version.json
+          jar=$(jq -r '.files[0].filename' version.json)
+          curl -sS --fail --retry 3 -A "$GITHUB_REPOSITORY" -o "$jar" "$(jq -r '.files[0].url' version.json)"
+          echo "$(jq -r '.files[0].hashes.sha512' version.json)  $jar" | sha512sum -c
+          echo "JAR=$jar" >> "$GITHUB_ENV"
+
+      - name: Upload it to CurseForge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN_CHAGUI_EXCLUSIVE }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          api() { curl -sS --fail-with-body --max-time 900 -H "X-Api-Token: $CURSEFORGE_TOKEN" "https://minecraft.curseforge.com/api/$1" "${@:2}"; }
+          # Bukkit plugins and Bedrock addons use the same version names, so only the kinds that mods use count.
+          api game/version-types | jq '[.[] | select(.slug | test("^(minecraft-1-20|modloader|java|environment)$")) | .id]' > types.json
+          api game/versions | jq --slurpfile types types.json '($ENV.TAGS | split(",")) as $wanted
+            | map(select(IN(.gameVersionTypeID; $types[0][]) and IN(.name; $wanted[])))
+            | if length == ($wanted | length) then map(.id) else error("CurseForge only knows \(map(.name))") end' > ids.json
+          jq --slurpfile ids ids.json '{
+              changelog: "Version \(.version_number). [Changes](https://github.com/\($ENV.GITHUB_REPOSITORY)/commits/master).\n\nThis mod downloads two voice models. The project page says what they are, what they are for and where they come from.",
+              changelogType: "markdown",
+              displayName: "Found Footage With AI \(.version_number)",
+              gameVersions: $ids[0],
+              releaseType: .version_type,
+              relations: {projects: (
+                (["fabric-api", "simple-voice-chat", "geckolib"] | map({slug: ., type: "requiredDependency"}))
+                + [{slug: "modmenu", type: "optionalDependency"}])}
+            }' version.json > metadata.json
+          { echo "$JAR to project $PROJECT_ID, dry run: $DRY_RUN"; echo '```json'; cat metadata.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = true ]; then exit 0; fi
+          api "projects/$PROJECT_ID/upload-file" -F 'metadata=<metadata.json' -F "file=@$JAR" | tee -a "$GITHUB_STEP_SUMMARY"
