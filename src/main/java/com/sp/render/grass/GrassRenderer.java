@@ -102,6 +102,8 @@ public class GrassRenderer {
 
     public void render() {
 //        RenderSystem.disableDepthTest();
+        //*Sodium has already turned it off by now
+        RenderSystem.enableDepthTest();
         AdvancedFbo fbo = VeilRenderSystem.renderer().getFramebufferManager().getFramebuffer(VeilFramebuffers.OPAQUE);
         if(fbo == null) return;
         fbo.bind(false);
@@ -350,7 +352,6 @@ public class GrassRenderer {
         glDeleteBuffers(this.positionsVbo);
         glDeleteBuffers(this.indirectVbo);
         glDeleteBuffers(this.heightsVbo);
-        glUnmapBuffer(GL_DRAW_INDIRECT_BUFFER);
         if (this.vertexBuffer != null) {
             this.vertexBuffer.close();
         }
