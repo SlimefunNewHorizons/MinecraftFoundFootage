@@ -76,10 +76,16 @@ void main(){
         color = opaque;
     }
 
+    // Sodium leaves the blocks of sky unpainted, see SodiumMaterials.java
+    if (Mat2 == 31) {
+        color = getSky(texCoord, sunsetTimer, GameTime, CloudNoise1, CloudNoise2);
+    }
+    bool sky = Mat2 == 14 || Mat2 == 31;
+
     color *= blur(7.0, 0.001, SSAOSampler, texCoord) * 2.0;
 
 //    #ifdef POOLROOMS
-    if (Mat2 != 15) {
+    if (Mat2 != 15 && !sky) {
         #ifdef SHADOWS
             color = getShadow(color, texCoord, viewPos, normal, ScreenSize, viewMatrix, IShadowViewMatrix, orthographMatrix, NoiseTex, ShadowSampler, ditherSample, sunsetTimer, shadowColor);
         #endif

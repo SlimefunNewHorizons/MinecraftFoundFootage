@@ -61,7 +61,7 @@ void main() {
             //To screen space
             vec3 screenSamplePos = viewToScreenSpace(worldSamplePos);
             float SSAOMaterial = texture(OpaqueMatSampler, screenSamplePos.xy).r;
-            if(SSAOMaterial == 15 || SSAOMaterial == 1 || SSAOMaterial == 2){
+            if(SSAOMaterial == 15 || SSAOMaterial == 14 || SSAOMaterial == 31 || SSAOMaterial == 1 || SSAOMaterial == 2){
                 continue;
             }
 

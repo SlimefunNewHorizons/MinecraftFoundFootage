@@ -23,7 +23,9 @@ void main() {
 
     fragAlbedo = vec4(color.rgb, 1.0);
     fragNormal = vec4(normal.rgb, 1.0);
-    fragMaterial = ivec4(15, 0, 0, 1);
+    // Its own number, for vhs/mixed.fsh to tell it from the lamps and the grass (15). From 18 on it would be shaded as a
+    // block is. 31 is the sky Sodium could not paint
+    fragMaterial = ivec4(14, 0, 0, 1);
     fragLightSampler = vec4(1.0);
     fragLightMap = vec4(10.0);
 

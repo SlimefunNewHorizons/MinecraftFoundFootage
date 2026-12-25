@@ -203,7 +203,7 @@ void main() {
 		//Do this after the water
 		#ifdef VOLUMETRIC_LIGHT
 			#ifdef POOLROOMS
-				if(OpaqueMat != 15) {
+				if(OpaqueMat != 15 && OpaqueMat != 14 && OpaqueMat != 31) {
 					color.rgb = getVolumetricLight(color, texCoord, transparentViewPos, ScreenSize, viewMatrix, orthographMatrix, ShadowSampler, sunsetTimer, shadowColor);
 				}
 			#endif

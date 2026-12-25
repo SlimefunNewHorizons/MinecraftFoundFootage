@@ -14,8 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * (see {@link SodiumGBuffer}). Only touched when Sodium is loaded.
  */
 public final class SodiumMaterials {
-    // Sky blocks write the ceiling light material, as the sky shader does
-    private static final int SKY_ID = 15;
+    // Sodium's shader can not paint the sky as the sky shader does: vhs/mixed.fsh does it where it finds this
+    private static final int SKY_ID = 31;
     private static final Map<Material, Material[]> TAGGED = new ConcurrentHashMap<>();
 
     private SodiumMaterials() {}
