@@ -108,6 +108,26 @@ public class SlideSceneTest {
     }
 
     @Test
+    @DisplayName("Every block that stops light is a bit of its column, for the shadows of the lamps")
+    void columns() {
+        for (String level : LEVELS) {
+            SlideScene scene = SlideScene.of(level);
+            SlideScene.Plan p = scene.plan();
+            assertTrue(p.height() <= Integer.SIZE, level);
+            int[] columns = scene.columns(piece -> piece.id().endsWith("concrete6") || piece.id().endsWith("concrete9"));
+            assertEquals(p.length() * p.width(), columns.length);
+            for (int x = 0; x < p.length(); x++) {
+                for (int y = 0; y < p.height(); y++) {
+                    for (int z = 0; z < p.width(); z++) {
+                        String id = scene.at(x, y, z).id();
+                        assertEquals(id.endsWith("concrete6") || id.endsWith("concrete9"), (columns[z * p.length() + x] >> y & 1) == 1, level + " " + x + " " + y + " " + z);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Grass grows on open ground in the three levels that have it, and in no other")
     void grass() {
         for (String level : LEVELS) {
@@ -123,6 +143,22 @@ public class SlideSceneTest {
                 }
             }
             assertTrue(open > 700, level + ": " + open);
+        }
+    }
+
+    @Test
+    @DisplayName("The levels that are dark have lamps to light them, the others have daylight")
+    void darkLevelsHaveLamps() {
+        for (String level : LEVELS) {
+            int[] lamps = {0};
+            SlideScene scene = SlideScene.of(level);
+            for (int x = 0; x < scene.plan().length(); x++) {
+                for (int y = 0; y < scene.plan().height(); y++) {
+                    for (int z = 0; z < scene.plan().width(); z++) if (scene.at(x, y, z).id().endsWith("fluorescent_light")) lamps[0]++;
+                }
+            }
+            assertEquals(List.of("level1", "level2", "level324").contains(level), SlideScene.isDark(level), level);
+            if (SlideScene.isDark(level)) assertTrue(lamps[0] >= 10, level + ": " + lamps[0] + " lamps");
         }
     }
 

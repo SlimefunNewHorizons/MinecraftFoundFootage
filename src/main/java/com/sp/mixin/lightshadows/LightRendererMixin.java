@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.sp.SPBRevampedClient;
 import com.sp.init.BackroomsLevels;
 import com.sp.render.ShadowMapRenderer;
+import com.sp.render.slide.SlideShadows;
 import foundry.veil.api.client.render.deferred.light.renderer.LightRenderer;
 import foundry.veil.api.client.render.shader.program.ShaderProgram;
 import net.minecraft.client.MinecraftClient;
@@ -36,6 +37,7 @@ public class LightRendererMixin {
                 shader.setInt("ShouldRender", 0);
             }
         }
+        SlideShadows.prepare(shader);
         shader.setFloat("gameTime", RenderSystem.getShaderGameTime());
     }
 

@@ -17,8 +17,10 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 
 /**
  * A piece of a level at its real size, for the tube of a FUN slide to go through: made of the very structures the level
@@ -67,6 +69,9 @@ public final class SlideScene {
     // The layer of the ground grass grows on, in the levels that have it
     private static final Map<String, Integer> GRASS = Map.of("inf_grass", 1, "level324", 3, "level94", 2);
 
+    // The levels with no other light than their lamps
+    private static final Set<String> DARK = Set.of("level1", "level2", "level324");
+
     private static final Piece AIR = FunMazeLayout.AIR;
     private static final Piece SKY = mod("pool_sky");
     private static final String WATER = "minecraft:water";
@@ -85,6 +90,10 @@ public final class SlideScene {
      */
     public static int grassLayer(String level) {
         return GRASS.getOrDefault(level, -1);
+    }
+
+    public static boolean isDark(String level) {
+        return DARK.contains(level);
     }
 
     public static SlideScene of(String level) {
@@ -116,6 +125,19 @@ public final class SlideScene {
      */
     public Piece at(int x, int y, int z) {
         return this.blocks[x][y][z];
+    }
+
+    /**
+     * One number for every column of blocks, those of the row Z = 0 first: bit Y is on where there is such a block.
+     */
+    public int[] columns(Predicate<Piece> which) {
+        int[] columns = new int[this.plan.length() * this.plan.width()];
+        for (int i = 0; i < columns.length; i++) {
+            for (int y = 0; y < this.plan.height(); y++) {
+                if (which.test(this.at(i % this.plan.length(), y, i / this.plan.length()))) columns[i] |= 1 << y;
+            }
+        }
+        return columns;
     }
 
     static boolean isWater(Piece piece) {

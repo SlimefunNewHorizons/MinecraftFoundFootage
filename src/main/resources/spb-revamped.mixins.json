@@ -67,6 +67,7 @@
     "hudandresolution.MonitorMixin",
     "hudandresolution.VideoOptionsScreenMixin",
     "lightmap.PoolroomsSkylightColor",
+    "lightmap.SlideDarkness",
     "lightshadows.IndirectLightRendererMixin",
     "lightshadows.IndirectPointLightRendererMixin",
     "lightshadows.InstancedLightRendererMixin",

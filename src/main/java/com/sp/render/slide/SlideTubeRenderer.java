@@ -5,6 +5,7 @@ import com.sp.entity.client.model.BoneBuffers;
 import com.sp.entity.custom.SlideSeatEntity;
 import com.sp.render.RenderLayers;
 import com.sp.world.fun.SlidePath;
+import com.sp.world.fun.SlideScene;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
@@ -51,7 +52,15 @@ public final class SlideTubeRenderer {
     }
 
     /**
-     * The level the player of this computer is in or on the way to on a slide; null after the last, or on no slide.
+     * Whether the player of this computer is going down a slide, in or on the way to a dark level.
+     */
+    public static boolean isDark() {
+        SlidePath.Stretch level = levelAhead();
+        return level != null && SlideScene.isDark(level.level());
+    }
+
+    /**
+     * The level that player is in or on the way to on a slide; null after the last, or on no slide.
      */
     public static SlidePath.Stretch levelAhead() {
         double step = tubeStep();
