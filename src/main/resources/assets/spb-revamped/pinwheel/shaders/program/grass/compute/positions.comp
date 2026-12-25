@@ -33,8 +33,9 @@ uniform float density;
 uniform float maxDist;
 uniform float FrustumPlanes[24];
 uniform int isLevel94;
+uniform int isLevel324;
 
-// Level 94: height of the grass surface for every column around the camera (-1 = no grass there),
+// Level 94 and the slides of FUN: height of the grass surface for every column around the camera (-1 = no grass there),
 // sampled from the world by GrassRenderer.
 layout (std430, binding = 2) buffer HeightBuffer {
     int heights[];
@@ -74,9 +75,7 @@ void main() {
     float z = (floor(instanceID / NumOfInstances) - halfInstances);
 
     vec3 offset = vec3(x/density, 31, z/density);
-    #ifdef LEVEL324
-    offset = vec3(x/density, (31+34), z/density);
-    #endif
+    if (isLevel324 == 1) offset.y = 31+34;
     bool hasGround = true;
     if (isLevel94 == 1) {
         // Grass only grows on grass blocks, at their real height.
@@ -98,9 +97,7 @@ void main() {
     bool isInRoad = false;
 
 
-    #ifdef LEVEL324
-    isInRoad = (mod(player.x + offset.x, 1000) < 8) || ((player.z + offset.z > 0 && player.z + offset.z < 27) && (player.x + offset.x > 8 && player.x + offset.x < 56));
-    #endif
+    if (isLevel324 == 1) isInRoad = (mod(player.x + offset.x, 1000) < 8) || ((player.z + offset.z > 0 && player.z + offset.z < 27) && (player.x + offset.x > 8 && player.x + offset.x < 56));
 
 
     if (!isInRoad && hasGround) {

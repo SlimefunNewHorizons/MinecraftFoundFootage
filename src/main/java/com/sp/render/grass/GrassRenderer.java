@@ -6,7 +6,10 @@ import com.sp.SPBRevamped;
 import com.sp.SPBRevampedClient;
 import com.sp.compat.modmenu.ConfigStuff;
 import com.sp.init.BackroomsLevels;
+import com.sp.init.ModBlocks;
 import com.sp.mixininterfaces.RenderIndirectExtension;
+import com.sp.world.fun.SlidePath;
+import com.sp.world.fun.SlideScene;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import foundry.veil.api.client.render.VeilRenderer;
 import foundry.veil.api.client.render.framebuffer.AdvancedFbo;
@@ -17,10 +20,12 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormatElement;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import org.lwjgl.BufferUtils;
@@ -49,7 +54,7 @@ public class GrassRenderer {
     private final int positionsVbo;
     private final int indirectVbo;
 
-    //*Level 94: grass surface height of every column around the camera (-1 where there is no grass block)
+    //*Level 94 and the slides of FUN: grass surface height of every column around the camera (-1 where there is no grass block)
     private static final int HEIGHT_RADIUS = 96;
     private final int heightsVbo;
     private IntBuffer heights;
@@ -60,13 +65,15 @@ public class GrassRenderer {
     private int lastMeshResolution;
     private float lastHeight;
     private ByteBuffer cmd;
+    //*The level a slide of FUN is going through, null in the levels themselves
+    private SlidePath.Stretch slide;
+
+    private boolean isLevel324() {
+        return this.slide != null ? this.slide.level().equals("level324") : SPBRevampedClient.isInLevel(BackroomsLevels.LEVEL324_BACKROOMS_LEVEL);
+    }
 
     private float getGrassHeight() {
-        if (SPBRevampedClient.isInLevel(BackroomsLevels.LEVEL324_BACKROOMS_LEVEL)) {
-            return 1.5f;
-        }
-
-        return 1f;
+        return this.isLevel324() ? 1.5f : 1f;
     }
 
     public static final VertexFormat POSITION_NORMAL = new VertexFormat(
@@ -98,6 +105,15 @@ public class GrassRenderer {
         this.indirectVbo = glGenBuffers();
         this.heightsVbo = glGenBuffers();
         this.updateBuffers(true);
+    }
+
+    /**
+     * The grass of a level that a slide of FUN goes through.
+     */
+    public void render(SlidePath.Stretch slide) {
+        if (!slide.equals(this.slide)) this.heightsCenter = null;
+        this.slide = slide;
+        this.render();
     }
 
     public void render() {
@@ -145,6 +161,7 @@ public class GrassRenderer {
         shader.setFloat("GameTime", RenderSystem.getShaderGameTime());
         shader.setInt("NumOfInstances", floor(sqrt(ConfigStuff.grassQuality.getCount())));
         shader.setFloat("grassHeight", getGrassHeight());
+        shader.setInt("isLevel324", this.isLevel324() ? 1 : 0);
         shader.setFloat("density", ConfigStuff.grassQuality.getDensity());
 
 //        int prevTexture = RenderSystem.getShaderTexture(0);
@@ -241,8 +258,9 @@ public class GrassRenderer {
 
             float maxDist = numOfInst / (ConfigStuff.grassQuality.getDensity() * 1.85f);
             shader.setFloat("maxDist", maxDist);
-            boolean level94 = SPBRevampedClient.isInLevel(BackroomsLevels.LEVEL94_BACKROOMS_LEVEL);
+            boolean level94 = this.slide != null || SPBRevampedClient.isInLevel(BackroomsLevels.LEVEL94_BACKROOMS_LEVEL);
             shader.setInt("isLevel94", level94 ? 1 : 0);
+            shader.setInt("isLevel324", !level94 && this.isLevel324() ? 1 : 0);
             if (level94) {
                 //*Level 94 has hills, houses and roads: the grass needs the real height of every grass block
                 this.updateHeights();
@@ -318,8 +336,18 @@ public class GrassRenderer {
             for (int dx = 0; dx < size; dx++) {
                 int x = originX + dx;
                 int z = originZ + dz;
-                int top = world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
-                boolean grass = world.getBlockState(mutable.set(x, top, z)).isOf(Blocks.GRASS_BLOCK);
+                int top;
+                boolean grass;
+                if (this.slide == null) {
+                    top = world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
+                    grass = world.getBlockState(mutable.set(x, top, z)).isOf(Blocks.GRASS_BLOCK);
+                } else {
+                    //*That piece of the level has a ceiling, but its ground is flat
+                    BlockBox box = this.slide.box();
+                    top = box.getMinY() + SlideScene.grassLayer(this.slide.level());
+                    grass = x > box.getMinX() && x < box.getMaxX() && z > box.getMinZ() && z < box.getMaxZ()
+                            && growsGrass(world.getBlockState(mutable.set(x, top, z))) && world.getBlockState(mutable.set(x, top + 1, z)).isAir();
+                }
                 this.heights.put(dx + dz * size, grass ? top + 1 : -1);
             }
         }
@@ -328,6 +356,10 @@ public class GrassRenderer {
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, this.heightsVbo);
         glBufferData(GL_SHADER_STORAGE_BUFFER, this.heights, GL_DYNAMIC_DRAW);
         glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+    }
+
+    private static boolean growsGrass(BlockState ground) {
+        return ground.isOf(Blocks.GRASS_BLOCK) || ground.isOf(ModBlocks.DIRT) || ground.isOf(ModBlocks.RED_DIRT);
     }
 
     private void createGrassModel(BufferBuilder bufferBuilder) {

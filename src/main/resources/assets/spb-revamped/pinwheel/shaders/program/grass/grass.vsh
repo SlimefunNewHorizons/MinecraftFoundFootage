@@ -13,6 +13,7 @@ uniform sampler2D WindNoise;
 //uniform int NumOfInstances;
 uniform float density;
 uniform float grassHeight;
+uniform int isLevel324;
 
 uint triple32(uint x) {
     x ^= x >> 17;
@@ -105,11 +106,7 @@ void main() {
     localPos = (pos - cameraPos) + offset;
 
 
-    float windStrength = 1;
-
-    #ifdef LEVEL324
-        windStrength = 1.5;
-    #endif
+    float windStrength = isLevel324 == 1 ? 1.5 : 1;
 
     vec3 worldPos = localPos + VeilCamera.CameraPosition;
     float grassGradient = getGrassHeightGradient(pos.y);

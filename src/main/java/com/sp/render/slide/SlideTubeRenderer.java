@@ -58,6 +58,14 @@ public final class SlideTubeRenderer {
         return step < 0 ? null : ((SlideSeatEntity) MinecraftClient.getInstance().player.getVehicle()).ride().levelAt(step);
     }
 
+    /**
+     * How near it is, 0 to 1 (see {@link SlidePath.Ride#nearness}).
+     */
+    public static float nearness() {
+        double step = tubeStep();
+        return step < 0 ? 0 : ((SlideSeatEntity) MinecraftClient.getInstance().player.getVehicle()).ride().nearness(step);
+    }
+
     private static double tubeStep() {
         MinecraftClient client = MinecraftClient.getInstance();
         return client.player != null && client.player.getVehicle() instanceof SlideSeatEntity seat ? seat.tubeStep(client.getTickDelta()) : -1;

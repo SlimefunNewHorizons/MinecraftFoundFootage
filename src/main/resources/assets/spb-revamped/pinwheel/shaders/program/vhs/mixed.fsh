@@ -39,6 +39,7 @@ uniform vec2 Rand;
 uniform vec2 ScreenSize;
 uniform vec3 shadowColor;
 uniform int isLightning;
+uniform vec3 SlideFog;
 
 
 
@@ -100,6 +101,12 @@ void main(){
         color.rgb += texture(Stars, rd.xz * 0.9).rgb * clamp(sin(sunsetTimer*3.5), 0.0, 1.0);
     }
 //    #endif
+
+    // In FUN, a slide through the Infinite Field or Level 324: the gray of its fog, how much of it there is and where it
+    // hides everything. The sky is the wall of that piece of the level, but has to look as far away as it is there
+    if (SlideFog.y > 0.0) {
+        color = linear_fog(color, sky ? SlideFog.z : length(viewPos), -10, SlideFog.z, vec4(vec3(SlideFog.x), SlideFog.y));
+    }
 
     if(compat.a > 0.0 || compat2.a > 0.0){
         color += compat + compat2;

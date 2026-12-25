@@ -1,7 +1,6 @@
 {
   "compute": "spb-revamped:grass/compute/positions",
   "definitions": [
-    "INFINITE_FIELD",
-    "LEVEL324"
+    "INFINITE_FIELD"
   ]
 }

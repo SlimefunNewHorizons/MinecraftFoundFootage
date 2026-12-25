@@ -64,6 +64,9 @@ public final class SlideScene {
             // From over the roofs down to a street
             "level94", new Plan(66, 28, 66, 33, 14, 4.7, 4, 50, 1));
 
+    // The layer of the ground grass grows on, in the levels that have it
+    private static final Map<String, Integer> GRASS = Map.of("inf_grass", 1, "level324", 3, "level94", 2);
+
     private static final Piece AIR = FunMazeLayout.AIR;
     private static final Piece SKY = mod("pool_sky");
     private static final String WATER = "minecraft:water";
@@ -75,6 +78,13 @@ public final class SlideScene {
         Plan plan = PLANS.get(level);
         if (plan == null) throw new IllegalArgumentException("Nothing to show of " + level);
         return plan;
+    }
+
+    /**
+     * The layer of the box whose blocks grass grows on, -1 where there is none.
+     */
+    public static int grassLayer(String level) {
+        return GRASS.getOrDefault(level, -1);
     }
 
     public static SlideScene of(String level) {

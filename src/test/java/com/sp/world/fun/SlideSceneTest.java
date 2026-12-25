@@ -108,6 +108,25 @@ public class SlideSceneTest {
     }
 
     @Test
+    @DisplayName("Grass grows on open ground in the three levels that have it, and in no other")
+    void grass() {
+        for (String level : LEVELS) {
+            int layer = SlideScene.grassLayer(level);
+            assertEquals(List.of("inf_grass", "level324", "level94").contains(level), layer >= 0, level);
+            if (layer < 0) continue;
+            SlideScene scene = SlideScene.of(level);
+            int open = 0;
+            for (int x = 1; x < scene.plan().length() - 1; x++) {
+                for (int z = 1; z < scene.plan().width() - 1; z++) {
+                    boolean ground = List.of("spb-revamped:dirt", "spb-revamped:red_dirt", "minecraft:grass_block").contains(scene.at(x, layer, z).id());
+                    if (ground && open(scene.at(x, layer + 1, z))) open++;
+                }
+            }
+            assertTrue(open > 700, level + ": " + open);
+        }
+    }
+
+    @Test
     @DisplayName("The rider never goes up, and is over the ground everywhere")
     void eyes() {
         for (String level : LEVELS) {

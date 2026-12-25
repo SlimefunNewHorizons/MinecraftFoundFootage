@@ -28,6 +28,7 @@ import com.sp.render.bird.FlockManager;
 import com.sp.render.camera.CameraShake;
 import com.sp.render.camera.CutsceneManager;
 import com.sp.render.grass.GrassRenderer;
+import com.sp.render.slide.SlideTubeRenderer;
 import com.sp.render.gui.AcceptAIModelsScreen;
 import com.sp.render.gui.StaminaBar;
 import com.sp.render.gui.TitleText;
@@ -40,6 +41,8 @@ import com.sp.render.camera.CameraView;
 import com.sp.util.AIConsentStore;
 import com.sp.util.MathStuff;
 import com.sp.util.TickTimer;
+import com.sp.world.fun.SlidePath;
+import com.sp.world.fun.SlideScene;
 import com.sp.world.levels.BackroomsLevel;
 import com.sp.world.levels.custom.InfiniteGrassBackroomsLevel;
 import com.sp.world.levels.custom.Level2BackroomsLevel;
@@ -131,7 +134,7 @@ public class SPBRevampedClient implements ClientModInitializer {
     public void onInitializeClient() {
         RendererCompat.registerVeilDeferredPack();
         com.sp.render.model.MeshModel.register();
-        com.sp.render.slide.SlideTubeRenderer.register();
+        SlideTubeRenderer.register();
         HudRenderCallback.EVENT.register(new TitleText());
         HudRenderCallback.EVENT.register(new StaminaBar());
         HudRenderCallback.EVENT.register(CameraView.HUD);
@@ -292,6 +295,14 @@ public class SPBRevampedClient implements ClientModInitializer {
 
                         this.grassRenderer.render();
                     }
+                } else if (SlideTubeRenderer.levelAhead() != null && SlideScene.grassLayer(SlideTubeRenderer.levelAhead().level()) >= 0) {
+                    if (stage == Stage.AFTER_SOLID_BLOCKS) {
+                        if (this.grassRenderer == null) {
+                            this.grassRenderer = new GrassRenderer();
+                        }
+
+                        this.grassRenderer.render(SlideTubeRenderer.levelAhead());
+                    }
                 } else if (this.grassRenderer != null) {
                     this.grassRenderer.close();
                     this.grassRenderer = null;
@@ -445,6 +456,16 @@ public class SPBRevampedClient implements ClientModInitializer {
                         shaderProgram.setVector("shadowColor", PoolroomsDayCycle.getLightColor());
 
                         shaderProgram.setInt("isLightning", isLightning ? 1 : 0);
+
+                        // The fog of the Infinite Field and of Level 324 is also there when a slide goes through them. Closer in
+                        // the field, for its grass to fade out before the wall
+                        SlidePath.Stretch slide = SlideTubeRenderer.levelAhead();
+                        if (slide != null && slide.level().equals("inf_grass")) {
+                            shaderProgram.setVector("SlideFog", 0.8F, SlideTubeRenderer.nearness(), 55);
+                        } else {
+                            boolean station = slide != null && slide.level().equals("level324");
+                            shaderProgram.setVector("SlideFog", 0, station ? SlideTubeRenderer.nearness() : 0, 90);
+                        }
 
                     }
 
