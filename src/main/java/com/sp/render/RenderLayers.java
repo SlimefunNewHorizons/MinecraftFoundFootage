@@ -9,6 +9,7 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import org.lwjgl.opengl.GL30;
 
 import java.util.function.Function;
 
@@ -20,6 +21,7 @@ public class RenderLayers extends RenderLayer {
     private static final RenderPhase.ShaderProgram LIGHT_SHADER = VeilRenderBridge.shaderState(new Identifier(SPBRevamped.MOD_ID, "light/fluorescent_light"));
     private static final RenderPhase.ShaderProgram DISTORTED_ENTITY_SHADER = VeilRenderBridge.shaderState(new Identifier(SPBRevamped.MOD_ID, "distorted_entity"));
     private static final RenderPhase.ShaderProgram POOLROOMS_SKY_SHADER = VeilRenderBridge.shaderState(new Identifier(SPBRevamped.MOD_ID, "sky"));
+    private static final RenderPhase.ShaderProgram SLIDE_GLASS_SHADER = VeilRenderBridge.shaderState(new Identifier(SPBRevamped.MOD_ID, "slide_glass"));
     private static final RenderPhase.ShaderProgram PBR_SHADER = VeilRenderBridge.shaderState(new Identifier(SPBRevamped.MOD_ID, "pbr/pbr"));
 
     private static final RenderLayer PBR_LAYER = RenderLayer.of(
@@ -79,6 +81,36 @@ public class RenderLayers extends RenderLayer {
         return of("distorted_entity", VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS, 256, true, false, multiPhaseParameters);
     });
 
+    // Only light on top of the picture: what is behind the glass keeps its depth, color and material
+    private static final RenderPhase.WriteMaskState LIGHT_ONLY_MASK = new RenderPhase.WriteMaskState(true, false) {
+        @Override
+        public void startDrawing() {
+            super.startDrawing();
+            others(false);
+        }
+
+        @Override
+        public void endDrawing() {
+            others(true);
+            super.endDrawing();
+        }
+
+        // The buffers of the deferred renderer after the first one, which is that light
+        private static void others(boolean write) {
+            for (int i = 1; i < GL30.glGetInteger(GL30.GL_MAX_DRAW_BUFFERS); i++) GL30.glColorMaski(i, write, write, write, write);
+        }
+    };
+
+    private static final Function<Identifier, RenderLayer> SLIDE_GLASS = Util.memoize(texture -> of("slide_glass",
+            VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, VertexFormat.DrawMode.QUADS, 256, false, true,
+            MultiPhaseParameters.builder()
+                    .program(SLIDE_GLASS_SHADER)
+                    .texture(new RenderPhase.Texture(texture, false, false))
+                    .transparency(RenderPhase.TRANSLUCENT_TRANSPARENCY)
+                    .cull(DISABLE_CULLING)
+                    .writeMaskState(LIGHT_ONLY_MASK)
+                    .build(false)));
+
         /*RenderLayer.of(
             "distored_entity",
             VertexFormats.POSITION,
@@ -94,6 +126,10 @@ public class RenderLayers extends RenderLayer {
 
     public static RenderLayer getDistortedEntity(Identifier texture) {
         return DISTORTED_ENTITY.apply(texture);
+    }
+
+    public static RenderLayer getSlideGlass(Identifier texture) {
+        return SLIDE_GLASS.apply(texture);
     }
 
     public static RenderLayer getPbrLayer() {

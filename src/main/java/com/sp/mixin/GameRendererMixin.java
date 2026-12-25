@@ -9,7 +9,6 @@ import com.sp.render.camera.CutsceneManager;
 import com.sp.entity.custom.SlideSeatEntity;
 import com.sp.render.hud.SlideTitleHud;
 import com.sp.world.fun.SlideCamera;
-import com.sp.world.fun.SlideLook;
 import com.sp.util.MathStuff;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import net.minecraft.client.MinecraftClient;
@@ -43,9 +42,6 @@ public abstract class GameRendererMixin {
 
     @Unique
     private static final Identifier warpEntity = new Identifier("spbrevamped", "warp_player");
-
-    @Unique
-    private final SlideLook slideLook = new SlideLook();
 
     @Unique
     private float smoothPitch = 0.0f;
@@ -82,17 +78,13 @@ public abstract class GameRendererMixin {
                 }
             }
         }
-        // Down a FUN slide: bank into the curves, small bumps when fast, and turn to the window at every stop.
+        // Down a FUN slide: bank into the curves and small bumps when fast.
         // Apart from the camera effects above, so it works even with them turned off
         PlayerEntity player = this.client.player;
         if (player != null && !SPBRevampedClient.getCutsceneManager().isPlaying && player.getVehicle() instanceof SlideSeatEntity seat) {
             SlideCamera.View view = SlideTitleHud.view(seat, tickDelta);
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(view.roll()));
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(view.bump()));
-            player.setYaw(player.getYaw() + this.slideLook.turnYaw(player.getYaw(), view));
-            player.setPitch(player.getPitch() + this.slideLook.turnPitch(player.getPitch(), view));
-        } else {
-            this.slideLook.reset();
         }
     }
 

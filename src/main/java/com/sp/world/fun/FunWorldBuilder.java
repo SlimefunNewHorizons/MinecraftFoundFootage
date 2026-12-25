@@ -29,9 +29,6 @@ public class FunWorldBuilder {
      * North west corner of the maze, at floor level. Far from the lobby at 0, 0.
      */
     public static final BlockPos MAZE_ORIGIN = new BlockPos(2000, 40, 2000);
-    // What closes a view, so the ones next to it do not show
-    private static final Piece VISTA_END = Piece.of("minecraft:black_concrete");
-
     // Keeps a chunk loaded while its area is written, for this many ticks after the last time it was asked for
     private static final ChunkTicketType<ChunkPos> BUILDING = ChunkTicketType.create("spb_fun_building",
             Comparator.comparingLong(ChunkPos::toLong), 40);
@@ -43,10 +40,10 @@ public class FunWorldBuilder {
     private int builtPlayers;
 
     /**
-     * The levels still to come that get a stop and a view along the slides this round (empty before the first).
+     * The levels still to come that the slides go through this round (empty before the first).
      */
     private List<String> shownLevels = List.of();
-    // The views are in the queue (or already built) since the last clear
+    // The levels are in the queue (or already built) since the last clear
     private boolean slidesQueued;
 
     /**
@@ -60,10 +57,9 @@ public class FunWorldBuilder {
     }
 
     /**
-     * Queues the views of the levels still to come beside the stops of the three slides, unless the ones for those
-     * levels already stand or are on their way. The tubes themselves are only drawn, on each computer (see
-     * SlideTubeRenderer). The views only change with the route, so they go up when the first player arrives in the
-     * lobby, not again for every round: a round only waits for its maze.
+     * Queues the levels still to come around the three slides, unless those already stand or are on their way. The
+     * tubes themselves are only drawn, on each computer (see SlideTubeRenderer). They only change with the route, so
+     * they go up when the first player arrives in the lobby, not again for every round: a round only waits for its maze.
      *
      * @return whether everything queued is in the world.
      */
@@ -76,25 +72,18 @@ public class FunWorldBuilder {
         return this.queue.isDone();
     }
 
-    // The views, for the levels whose world exists
     private void queueSlides(List<String> levels) {
         this.shownLevels = List.copyOf(levels);
         this.slidesQueued = true;
         for (int i = 0; i < levels.size(); i++) {
-            // A stop is on the same side of every slide
-            boolean north = isNorth(SlideColor.RED, levels.size(), i);
-            SlideScene scene = SlideScene.of(levels.get(i), north);
-            for (SlideColor color : SlideColor.values()) this.queueVista(scene, VistaPlanner.slots(color, levels.size()).get(i), north);
+            SlideScene scene = SlideScene.of(levels.get(i));
+            for (SlideColor color : SlideColor.values()) this.queueScene(scene, SlidePath.ride(color, levels).levels().get(i).box());
         }
     }
 
-    private static boolean isNorth(SlideColor color, int stations, int stop) {
-        return VistaPlanner.slots(color, stations).get(stop).getZ() < SlidePath.tubeStart(color).getZ();
-    }
-
     /**
-     * The levels of {@code shown} whose world exists, in order, at most {@link VistaPlanner#MAX_STATIONS}: a stop
-     * never opens onto an empty view.
+     * The levels of {@code shown} whose world exists, in order, at most {@link VistaPlanner#MAX_STATIONS}: the
+     * slides never go through a level that is not there.
      */
     public static List<String> stationLevels(List<String> shown, Predicate<String> exists) {
         return shown.stream().filter(exists).limit(VistaPlanner.MAX_STATIONS).toList();
@@ -113,26 +102,21 @@ public class FunWorldBuilder {
                 origin.getX() + maze.blockSize() - 1, origin.getZ() + maze.blockSize() - 1);
     }
 
-    // A stage set in its slot. It writes its whole box, air included, so it also wipes whatever stood there before, and
-    // closes it in the dark but for the side of the tube
-    private void queueVista(SlideScene scene, BlockPos slot, boolean north) {
-        int minX = slot.getX() - 1, maxX = slot.getX() + VistaPlanner.SIZE_X;
-        int minZ = slot.getZ() + (north ? -1 : 0), maxZ = slot.getZ() + VistaPlanner.SIZE_Z - (north ? 1 : 0);
+    // It writes the whole box, air included, so it also wipes whatever stood there before
+    private void queueScene(SlideScene scene, BlockBox box) {
         // Water goes in last: before the pool is closed it would run out of it
         for (boolean water : new boolean[]{false, true}) {
             this.queue.addLayout(sink -> {
-                for (int x = minX; x <= maxX; x++) {
-                    for (int z = minZ; z <= maxZ; z++) {
+                for (int x = box.getMinX(); x <= box.getMaxX(); x++) {
+                    for (int z = box.getMinZ(); z <= box.getMaxZ(); z++) {
                         if (!sink.contains(x, z)) continue;
-                        int dx = x - slot.getX(), dz = z - slot.getZ();
-                        boolean side = dx < 0 || dx == VistaPlanner.SIZE_X || dz < 0 || dz == VistaPlanner.SIZE_Z;
-                        for (int dy = -1; dy <= VistaPlanner.SIZE_Y; dy++) {
-                            Piece piece = side || dy < 0 || dy == VistaPlanner.SIZE_Y ? VISTA_END : scene.at(dx, dy, dz);
-                            if (piece.equals(SlideScene.WATER) == water) sink.set(x, slot.getY() + dy, z, piece);
+                        for (int y = box.getMinY(); y <= box.getMaxY(); y++) {
+                            Piece piece = scene.at(x - box.getMinX(), y - box.getMinY(), z - box.getMinZ());
+                            if (SlideScene.isWater(piece) == water) sink.set(x, y, z, piece);
                         }
                     }
                 }
-            }, minX, minZ, maxX, maxZ);
+            }, box.getMinX(), box.getMinZ(), box.getMaxX(), box.getMaxZ());
         }
     }
 

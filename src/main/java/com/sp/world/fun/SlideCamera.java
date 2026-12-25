@@ -9,28 +9,26 @@ import java.util.Map;
 
 /**
  * The rider's camera on the way down a FUN slide, worked out from the {@link SlidePath.Ride} alone (the same on
- * every client): it banks into the curves, bumps a little on the fast stretches, and at every stop turns to the
- * window to look at the view, letting go again before the slide moves on.
+ * every client): it banks into the curves and bumps a little on the fast stretches, but not in the levels, where the
+ * name of the level shows for a while instead.
  */
 public final class SlideCamera {
     // Degrees of roll per radian of turn per tick: the wiggles and the spiral bank about 9 degrees
     private static final float ROLL_PER_TURN = 100;
-    private static final float MAX_ROLL = 12;
+    private static final float MAX_ROLL = 16;
     private static final int ROLL_AVERAGE = 4;
-    private static final float MAX_ROLL_CHANGE = 1.4F;
-    // Ticks the look takes to turn to the window, and back
-    private static final float LOOK_TICKS = 10;
+    private static final float MAX_ROLL_CHANGE = 2;
+    // Ticks the name of a level shows, and takes to fade in and out
+    private static final float TITLE_TICKS = 56, FADE_TICKS = 10;
 
     /**
-     * @param roll      degrees around the view direction
-     * @param bump      degrees of pitch, small bumps on the fast stretches
-     * @param lookWeight how much the view is turned to the window, 0 to 1
-     * @param lookYaw   Minecraft yaw towards the window
-     * @param lookPitch Minecraft pitch towards the window (a little down)
-     * @param stop      the stop being looked from, -1 if none
+     * @param roll  degrees around the view direction
+     * @param bump  degrees of pitch, small bumps on the fast stretches
+     * @param title how much the name of the level shows, 0 to 1
+     * @param level which of the levels of the ride the rider is in, -1 if none
      */
-    public record View(float roll, float bump, float lookWeight, float lookYaw, float lookPitch, int stop) {
-        static final View NONE = new View(0, 0, 0, 0, 0, -1);
+    public record View(float roll, float bump, float title, int level) {
+        static final View NONE = new View(0, 0, 0, -1);
     }
 
     private SlideCamera() {}
@@ -50,16 +48,13 @@ public final class SlideCamera {
         double speed = Math.hypot(b.x - a.x, b.z - a.z);
         float bump = (float) (Math.sin(tubeStep * 1.7) * 1.5 * MathHelper.clamp((speed - 0.5) / 0.4, 0, 1));
 
-        for (int k = 0; k < ride.stops().size(); k++) {
-            SlidePath.Stop stop = ride.stops().get(k);
-            if (tubeStep < stop.start() || tubeStep >= stop.end()) continue;
-            double in = Math.min(tubeStep - stop.start(), stop.end() - tubeStep) / LOOK_TICKS;
-            float weight = (float) smoothstep(Math.min(1, in));
-            Vec3d side = stop.sideVector(ride);
-            float yaw = (float) Math.toDegrees(Math.atan2(-side.x, side.z));
-            return new View(roll, 0, weight, yaw, 5, k);
+        for (int k = 0; k < ride.levels().size(); k++) {
+            SlidePath.Stretch level = ride.levels().get(k);
+            if (tubeStep < level.start() || tubeStep >= level.end()) continue;
+            double in = tubeStep - level.start();
+            return new View(roll, 0, (float) smoothstep(MathHelper.clamp(Math.min(in, TITLE_TICKS - in) / FADE_TICKS, 0, 1)), k);
         }
-        return new View(roll, bump, 0, 0, 0, -1);
+        return new View(roll, bump, 0, -1);
     }
 
     private static final Map<SlidePath.Ride, float[]> ROLLS = Collections.synchronizedMap(new IdentityHashMap<>());

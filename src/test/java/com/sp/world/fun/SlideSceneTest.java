@@ -5,56 +5,90 @@ import com.sp.world.levels.BackroomsRoute;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-import static com.sp.world.fun.VistaPlanner.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The stage sets behind the windows of the slide, one for each level still to come.
+ * The pieces of the levels still to come that the slide goes through, at their real size.
  */
 public class SlideSceneTest {
-    private static final List<String> LEVELS = BackroomsRoute.ROUTE_LEVEL_IDS.stream().filter(id -> !id.equals(BackroomsRoute.FUN_LEVEL_ID)).toList();
+    static final List<String> LEVELS = BackroomsRoute.ROUTE_LEVEL_IDS.stream().filter(id -> !id.equals(BackroomsRoute.FUN_LEVEL_ID)).toList();
+
+    private interface Check {
+        void at(SlideScene scene, String level, int x, int y, int z, Piece piece);
+    }
+
+    private static void everywhere(Check check) {
+        for (String level : LEVELS) {
+            SlideScene scene = SlideScene.of(level);
+            SlideScene.Plan p = scene.plan();
+            for (int x = 0; x < p.length(); x++) {
+                for (int y = 0; y < p.height(); y++) {
+                    for (int z = 0; z < p.width(); z++) check.at(scene, level, x, y, z, scene.at(x, y, z));
+                }
+            }
+        }
+    }
 
     private static boolean open(Piece piece) {
         return piece.equals(FunMazeLayout.AIR) || piece.id().equals("minecraft:light");
     }
 
     @Test
-    @DisplayName("Every level of the route has its own set, open at the window at the height of the rider's eyes")
+    @DisplayName("Every level of the route has its own piece, made of the blocks it is really made of")
     void oneForEachLevel() {
-        Set<Set<String>> palettes = new HashSet<>();
+        Map<String, Set<String>> palettes = new HashMap<>();
+        everywhere((scene, level, x, y, z, piece) -> palettes.computeIfAbsent(level, k -> new HashSet<>()).add(piece.id().replace("spb-revamped:", "")));
+        Map<String, List<String>> known = Map.of(
+                "level1", List.of("concrete6", "concrete9", "thin_fluorescent_light"),
+                "level2", List.of("big_pipe", "pipe", "small_pipe_set", "thin_fluorescent_light"),
+                "poolrooms", List.of("pool_tiles", "minecraft:water", "slope"),
+                "inf_grass", List.of("dirt", "power_pole", "wall_text_99", "wall_block", "pool_sky"),
+                "level324", List.of("road", "red_dirt", "double_sided_shelf", "red_metal_casing", "window"),
+                "level94", List.of("road", "minecraft:grass_block", "stop_sign", "pool_sky"));
         for (String level : LEVELS) {
-            SlideScene scene = SlideScene.of(level, false);
-            Set<String> palette = new HashSet<>();
-            for (int x = 0; x < SIZE_X; x++) {
-                for (int y = 0; y < SIZE_Y; y++) {
-                    for (int z = 0; z < SIZE_Z; z++) {
-                        Piece piece = scene.at(x, y, z);
-                        palette.add(piece.id());
-                        if (x >= 10 && x <= 21 && y >= 5 && y <= 8 && z <= 5) assertTrue(open(piece), level + " blocks the window with " + piece);
-                    }
-                }
-            }
-            assertTrue(palette.size() >= 6, level + " is made of " + palette);
-            assertTrue(palettes.add(palette), level + " looks like another");
+            assertTrue(palettes.get(level).containsAll(known.get(level)), level + " is made of " + palettes.get(level));
         }
-        assertThrows(IllegalArgumentException.class, () -> SlideScene.of("nowhere", false));
+        assertThrows(IllegalArgumentException.class, () -> SlideScene.of("nowhere"));
+        assertThrows(IllegalArgumentException.class, () -> SlideScene.plan("nowhere"));
     }
 
     @Test
-    @DisplayName("From a window on the other side of the tube it looks the same, not mirrored: the numbers can be read")
-    void sameFromBothSides() {
-        for (String level : LEVELS) {
-            SlideScene south = SlideScene.of(level, false), north = SlideScene.of(level, true);
-            for (int x = 0; x < SIZE_X; x++) {
-                for (int y = 0; y < SIZE_Y; y++) {
-                    for (int z = 0; z < SIZE_Z; z++) {
-                        assertEquals(south.at(x, y, z).id(), north.at(SIZE_X - 1 - x, y, SIZE_Z - 1 - z).id(), level + " " + x + " " + y + " " + z);
-                    }
-                }
+    @DisplayName("Closed all round, but for the holes of the tube in the walls it comes in and goes out by")
+    void closed() {
+        everywhere((scene, level, x, y, z, piece) -> {
+            SlideScene.Plan p = scene.plan();
+            boolean ends = x == 0 || x == p.length() - 1;
+            boolean wall = ends || y == 0 || y == p.height() - 1 || z == 0 || z == p.width() - 1;
+            if (wall && open(piece)) {
+                assertTrue(ends && SlideScene.inTube(p, x, y, z), level + " is open at " + x + " " + y + " " + z);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("Nothing in the way of the tube, and next to nothing taken away to make room for it")
+    void roomForTheTube() {
+        everywhere((scene, level, x, y, z, piece) -> {
+            if (SlideScene.inTube(scene.plan(), x, y, z)) assertTrue(SlideScene.leavesRoom(piece), level + ": " + piece + " at " + x + " " + y + " " + z);
+        });
+        // The shelves of the shop are still under it, and the floor of the passage
+        SlideScene shop = SlideScene.of("level324");
+        int shelves = 0;
+        for (int x = 0; x < shop.plan().length(); x++) {
+            if (shop.at(x, 5, shop.plan().line()).id().endsWith("double_sided_shelf")) shelves++;
+        }
+        assertEquals(6, shelves);
+        SlideScene passage = SlideScene.of("level2");
+        for (int x = 1; x < passage.plan().length() - 1; x++) {
+            for (int z = 1; z < passage.plan().width() - 1; z++) {
+                assertFalse(open(passage.at(x, 1, z)), "floor at " + x + " " + z);
+                assertFalse(open(passage.at(x, 5, z)), "ceiling at " + x + " " + z);
             }
         }
     }
@@ -62,23 +96,41 @@ public class SlideSceneTest {
     @Test
     @DisplayName("Water has a floor and sides, so it never runs out of its pool")
     void waterStaysIn() {
-        int water = 0;
+        int[] water = {0};
+        everywhere((scene, level, x, y, z, piece) -> {
+            if (!SlideScene.isWater(piece)) return;
+            water[0]++;
+            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}}) {
+                assertFalse(open(scene.at(x + d[0], y + d[1], z + d[2])), level + " leaks at " + x + " " + y + " " + z);
+            }
+        });
+        assertTrue(water[0] > 500, "the Poolrooms have pools: " + water[0]);
+    }
+
+    @Test
+    @DisplayName("The rider never goes up, and is over the ground everywhere")
+    void eyes() {
         for (String level : LEVELS) {
-            for (boolean north : new boolean[]{false, true}) {
-                SlideScene scene = SlideScene.of(level, north);
-                for (int x = 0; x < SIZE_X; x++) {
-                    for (int y = 0; y < SIZE_Y; y++) {
-                        for (int z = 0; z < SIZE_Z; z++) {
-                            if (!scene.at(x, y, z).equals(SlideScene.WATER)) continue;
-                            water++;
-                            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}}) {
-                                assertFalse(open(scene.at(x + d[0], y + d[1], z + d[2])), level + " leaks at " + x + " " + y + " " + z);
-                            }
-                        }
-                    }
-                }
+            SlideScene.Plan p = SlideScene.plan(level);
+            assertEquals(p.in(), p.eyes(0), 1e-9);
+            assertEquals(p.out(), p.eyes(p.length()), 1e-9);
+            for (int x = 1; x <= p.length(); x++) assertTrue(p.eyes(x) <= p.eyes(x - 1) + 1e-9, level + " climbs at " + x);
+            assertTrue(p.in() + 2 < p.height() && p.out() > 3, level);
+        }
+    }
+
+    @Test
+    @DisplayName("The street of Level 94 has houses on both sides")
+    void housesAlongTheStreet() {
+        SlideScene town = SlideScene.of("level94");
+        int doors = 0;
+        for (int x = 0; x < town.plan().length(); x++) {
+            assertEquals("spb-revamped:road", x == 0 || x == town.plan().length() - 1 ? "spb-revamped:road" : town.at(x, 2, town.plan().line()).id());
+            for (int z = 0; z < town.plan().width(); z++) {
+                Piece piece = town.at(x, 3, z);
+                if (piece.id().endsWith("_door") && piece.properties().contains("half=lower")) doors++;
             }
         }
-        assertTrue(water > 100, "the Poolrooms have a pool");
+        assertTrue(doors >= 4, doors + " doors");
     }
 }

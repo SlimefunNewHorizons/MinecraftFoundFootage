@@ -3,59 +3,102 @@ package com.sp.world.fun;
 import com.sp.world.generation.chunk_generator.Level94Blueprint;
 import com.sp.world.generation.chunk_generator.Level94Blueprint.Piece;
 import com.sp.world.generation.chunk_generator.Level94Blueprint.Sink;
+import com.sp.world.generation.chunk_generator.Level94Layout;
 import com.sp.world.generation.chunk_generator.Level94Layout.Facing;
-import com.sp.world.generation.chunk_generator.Level94Layout.House;
-import com.sp.world.generation.chunk_generator.Level94Layout.Quirk;
-import com.sp.world.generation.chunk_generator.Level94Layout.StopSign;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.util.math.MathHelper;
 
-import static com.sp.world.fun.VistaPlanner.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.StringJoiner;
+import java.util.function.BiFunction;
 
 /**
- * What can be seen through a window of a FUN slide: a stage set for each level, like those of a ghost train. The rider
- * has three seconds, so each one shows what everybody remembers of that level, made of its own blocks, with its number
- * in big figures if it has one.
- * <p>
- * Laid out as the rider sees it: {@code u} from left to right, {@code y} up from the bottom, {@code d} away from the
- * window. The eyes are 2 to 3 blocks over the floor, at {@link #FLOOR}, in front of the middle.
+ * A piece of a level at its real size, for the tube of a FUN slide to go through: made of the very structures the level
+ * is generated from (or, for Level 94, by the code that generates it), inside a box closed all round. The tube comes in
+ * through the west wall and goes out through the east one, along the {@link Plan#line} row.
  */
 public final class SlideScene {
-    static final Piece WATER = Piece.of("minecraft:water");
-    private static final int FLOOR = 3;
-    private static final int LAST_U = SIZE_X - 1, LAST_Y = SIZE_Y - 1, LAST_D = SIZE_Z - 1;
+    /**
+     * What the ride has to know of a level, the same on the server and on every client.
+     *
+     * @param length blocks along the tube, walls included, as are the other two
+     * @param line   the row (Z) the middle of the tube runs over
+     * @param in     how high over the bottom of the box the rider's eyes come in
+     * @param out    how high they go out
+     * @param from   where along the box they start to go down from one to the other
+     * @param to     and where they are down
+     * @param tube   how wide the tube is in there, 1 being its usual size
+     */
+    public record Plan(int length, int height, int width, int line, double in, double out, double from, double to, double tube) {
+        /**
+         * How high the rider's eyes are over the bottom of the box, {@code x} blocks into it.
+         */
+        public double eyes(double x) {
+            double t = MathHelper.clamp((x - this.from) / (this.to - this.from), 0, 1);
+            return MathHelper.lerp(t * t * (3 - 2 * t), this.in, this.out);
+        }
+    }
+
+    // How high the middle of the tube is over the eyes, and how thick it is
+    public static final double RAISED = 0.3, RADIUS = 1.55;
+
+    private static final Map<String, Plan> PLANS = Map.of(
+            // Between two rows of pillars, as high as somebody walking there
+            "level1", new Plan(50, 9, 66, 32, 3.7, 3.7, 0, 1, 1),
+            // Down the middle of a passage three blocks high, so the tube gets narrower
+            "level2", new Plan(47, 7, 9, 4, 3.2, 3.2, 0, 1, 0.84),
+            // Halfway up two of the great halls, over the pools and between the columns and their arches
+            "poolrooms", new Plan(58, 26, 34, 17, 10.2, 10.2, 0, 1, 0.94),
+            // Down to the tips of the grass
+            "inf_grass", new Plan(50, 24, 66, 33, 9, 5.2, 4, 40, 1),
+            // Over the road, under the canopy, through the window and over the shelves of the shop
+            "level324", new Plan(58, 19, 54, 30, 10.2, 7.2, 1, 13, 0.94),
+            // From over the roofs down to a street
+            "level94", new Plan(66, 28, 66, 33, 14, 4.7, 4, 50, 1));
 
     private static final Piece AIR = FunMazeLayout.AIR;
-    private static final Piece BLACK = Piece.of("minecraft:black_concrete");
-    private static final Piece WHITE = Piece.of("minecraft:white_concrete");
-    private static final Piece RED = Piece.of("minecraft:red_concrete");
-    private static final Piece YELLOW = Piece.of("minecraft:yellow_concrete");
-    private static final Piece SKY = Piece.of("minecraft:blue_ice");
-    private static final Piece GRASS = Piece.of("minecraft:grass_block");
+    private static final Piece SKY = mod("pool_sky");
+    private static final String WATER = "minecraft:water";
 
-    private final Piece[][][] blocks = new Piece[SIZE_X][SIZE_Y][SIZE_Z];
-    private final boolean north;
-    private final Facing near, right;
+    private final Plan plan;
+    private final Piece[][][] blocks;
 
-    /**
-     * @param north whether the window looks north
-     */
-    public static SlideScene of(String level, boolean north) {
-        SlideScene scene = new SlideScene(north);
+    public static Plan plan(String level) {
+        Plan plan = PLANS.get(level);
+        if (plan == null) throw new IllegalArgumentException("Nothing to show of " + level);
+        return plan;
+    }
+
+    public static SlideScene of(String level) {
+        SlideScene scene = new SlideScene(plan(level));
         switch (level) {
             case "level1" -> scene.warehouse();
             case "level2" -> scene.pipes();
-            case "poolrooms" -> scene.pool();
+            case "poolrooms" -> scene.pools();
             case "inf_grass" -> scene.field();
             case "level324" -> scene.gasStation();
             case "level94" -> scene.town();
             default -> throw new IllegalArgumentException("Nothing to show of " + level);
         }
+        scene.makeWay();
         return scene;
     }
 
-    private SlideScene(boolean north) {
-        this.north = north;
-        this.near = north ? Facing.SOUTH : Facing.NORTH;
-        this.right = north ? Facing.EAST : Facing.WEST;
+    private SlideScene(Plan plan) {
+        this.plan = plan;
+        this.blocks = new Piece[plan.length()][plan.height()][plan.width()];
+    }
+
+    public Plan plan() {
+        return this.plan;
     }
 
     /**
@@ -65,299 +108,237 @@ public final class SlideScene {
         return this.blocks[x][y][z];
     }
 
+    static boolean isWater(Piece piece) {
+        return piece.id().equals(WATER);
+    }
+
     // ------------------------------------------------------------------------------------------------
     // The levels
     // ------------------------------------------------------------------------------------------------
 
-    // A concrete hall on thick pillars, crates, rows of tubes on the ceiling
     private void warehouse() {
-        this.fill(0, LAST_U, 0, LAST_Y, 0, LAST_D, mod("concrete6"));
-        this.fill(0, LAST_U, FLOOR, FLOOR, 0, LAST_D, mod("concrete9"));
-        this.fill(1, 30, 4, 13, 0, 25, AIR);
-        this.light(1, 30, 0, 25, 11);
-        for (int d = 4; d <= 20; d += 8) {
-            for (int u : new int[]{5, 25}) {
-                this.fill(u, u + 1, 4, 13, d, d + 1, mod("concrete11"));
-                this.fill(u, u + 1, 4, 4, d, d + 1, YELLOW);
-                this.fill(u, u + 1, 5, 5, d, d + 1, BLACK);
-            }
-        }
-        for (int d = 1; d <= 25; d += 3) {
-            this.tube(11, 13, d);
-            this.tube(20, 13, d);
-        }
-        Piece crate = mod("wooden_crate");
-        this.fill(19, 23, 4, 4, 17, 20, crate);
-        this.fill(20, 23, 5, 5, 18, 20, crate);
-        this.fill(21, 22, 6, 6, 19, 20, crate);
-        this.fill(8, 9, 4, 5, 14, 15, crate);
-        this.fill(8, 8, 6, 6, 15, 15, crate);
-        this.number("1", 15, 6, 26, YELLOW);
+        this.box(mod("concrete6"));
+        this.place("level1/megaroom1", 1, 1, 0, -15);
     }
 
-    // A dim passage with pipes along the walls and the ceiling
+    // The real passage is two blocks wide: here the one that is free is three, with its pipes on both sides
     private void pipes() {
-        this.fill(0, LAST_U, 0, LAST_Y, 0, LAST_D, mod("bricks"));
-        this.fill(9, 22, FLOOR, FLOOR, 0, 27, mod("concrete7"));
-        this.fill(9, 22, 4, 13, 0, 27, AIR);
-        this.light(9, 22, 0, 27, 12);
-        for (int d = 0; d <= 27; d++) {
-            boolean joint = d % 5 == 2;
-            for (int u : new int[]{9, 22}) {
-                this.set(u, 5, d, pipe(joint ? "pipe_middle" : "pipe"));
-                this.set(u, 7, d, pipe(joint ? "pipe_middle" : "pipe"));
-                this.set(u, 9, d, pipe(joint ? "big_pipe_middle" : "big_pipe"));
-            }
-            for (int u : new int[]{11, 13, 18, 20}) this.set(u, 13, d, pipe(joint ? "big_pipe_middle" : "big_pipe"));
-            if (d % 7 == 3) this.tube(15, 13, d);
-        }
-        this.number("2", 15, 5, 28, Piece.of("minecraft:orange_concrete"));
-    }
-
-    // White tiles, still blue water and round arches under a skylight
-    private void pool() {
-        Piece tiles = mod("pool_tiles");
-        this.fill(0, LAST_U, 0, LAST_Y, 0, LAST_D, tiles);
-        this.fill(1, 30, 4, 14, 0, 25, AIR);
-        this.fill(4, 27, 1, FLOOR, 1, 21, WATER);
-        for (int u : new int[]{8, 22}) {
-            for (int d : new int[]{8, 17}) this.fill(u, u + 1, 1, 14, d, d + 1, tiles);
-        }
-        for (int middle : new int[]{5, 15, 25}) {
-            for (int u = middle - 2; u <= middle + 3; u++) {
-                int height = 7 + (int) Math.round(3 * Math.sqrt(1 - Math.pow((u - middle - 0.5) / 3, 2)));
-                this.fill(u, u, 4, height, 26, 38, AIR);
+        this.box(mod("concrete9"));
+        String[][] rooms = {{"room2", "room12"}, {"room4", "room13"}, {"room14", "room3"}};
+        for (int i = 0; i < rooms.length; i++) {
+            // Each room starts with a door frame, left out
+            int start = 1 + 15 * i;
+            for (int side = 0; side < 2; side++) {
+                boolean south = side == 0;
+                // The rooms run north to south. Turned so their pipes are at the outer side
+                read("level2/" + rooms[i][side]).forEach((x, y, z, piece) -> {
+                    if (z == 0 || x == 0) return;
+                    int out = this.plan.line() + (south ? x : -x), along = start + (south ? 15 - z : z - 1);
+                    this.set(along, y + 1, out, turned(piece, south));
+                    // The middle: floor and ceiling as beside it, no lamp
+                    if (x == 1 && south) this.set(along, y + 1, this.plan.line(), y == 0 || y == 4 ? piece : AIR);
+                });
             }
         }
-        this.light(1, 30, 0, 38, 14);
-        this.fill(10, 21, 15, 15, 5, 20, mod("pool_sky"));
-        this.fill(10, 21, 16, 16, 5, 20, SKY);
     }
 
-    // Grass to the horizon under a clear sky, and a line of poles that goes nowhere
+    private void pools() {
+        this.box(mod("pool_tiles"));
+        this.place("poolrooms/sky/megaroom_24x32_3", 2, 33, -1, 1);
+        this.place("poolrooms/sky/megaroom_32x32_1", 2, 1, -1, 1);
+        // Over the lower ceiling of the first hall
+        for (int x = 1; x <= 32; x++) {
+            for (int z = 1; z <= 32; z++) this.set(x, 24, z, mod("pool_tiles"));
+        }
+        this.light(5, 14);
+    }
+
     private void field() {
-        this.outside(SKY);
-        this.clouds();
-        for (int u = 0; u <= LAST_U; u++) {
-            for (int d = 0; d <= LAST_D; d++) {
-                int top = FLOOR + (int) Math.round(Math.max(0, d - 22) / 9.0 + 0.4 * Math.sin(u * 0.35 + d * 0.2));
-                this.fill(u, u, 0, top, d, d, mod("dirt"));
-                this.set(u, top, d, GRASS);
-                int plant = Math.floorMod(u * 73 + d * 179 + u * d * 31, 10);
-                if (plant < 5) {
-                    this.set(u, top + 1, d, Piece.of("minecraft:grass"));
-                } else if (plant < 8 && d > 6) {
-                    this.set(u, top + 1, d, Piece.of("minecraft:tall_grass", "half=lower"));
-                    this.set(u, top + 2, d, Piece.of("minecraft:tall_grass", "half=upper"));
-                }
-            }
+        this.box(SKY);
+        this.fill(0, this.plan.length() - 1, 0, 1, 0, this.plan.width() - 1, (x, z) -> mod("dirt"));
+        int line = this.plan.line();
+        for (int x = 9; x < 50; x += 16) {
+            for (int z = line - 28; z < 66; z += 21) this.place("inf_grass/utility_pole", 0, x, 2, z);
         }
-        for (int i = 0; i < 4; i++) {
-            this.fill(24 - 3 * i, 24 - 3 * i, 4, 13, 7 + 10 * i, 7 + 10 * i, mod("power_pole"));
-            this.set(24 - 3 * i, 14, 7 + 10 * i, mod("power_pole_top"));
-        }
+        this.place("inf_grass/feature3", 0, 30, 2, line - 14);
+        this.place("inf_grass/feature2", 0, 27, 2, line + 7);
+        this.light(5, 15);
     }
 
-    // A lit gas station by the road in the middle of the night
     private void gasStation() {
-        this.outside(BLACK);
-        Piece plastic = mod("none_reflective_plastic");
-        this.fill(0, LAST_U, 0, FLOOR, 0, LAST_D, mod("red_dirt"));
-        this.fill(0, LAST_U, FLOOR, FLOOR, 3, 8, mod("road"));
-        this.fill(2, 29, FLOOR, FLOOR, 10, 27, mod("concrete5"));
-        // The canopy, its posts and the pumps between them
-        this.fill(4, 27, 17, 18, 11, 20, RED);
-        this.fill(5, 26, 17, 17, 12, 19, plastic);
-        this.light(3, 28, 9, 27, 13);
-        for (int u : new int[]{8, 22}) {
-            this.fill(u, u, 4, 16, 15, 15, mod("pillar", "facing=" + this.right.opposite().id()));
-            this.fill(u + 1, u + 1, 4, 16, 15, 15, mod("pillar", "facing=" + this.right.id()));
-        }
-        for (int u : new int[]{12, 18}) {
-            this.fill(u, u + 1, 4, 4, 15, 15, RED);
-            this.fill(u, u + 1, 5, 5, 15, 15, WHITE);
-            this.fill(u, u + 1, 6, 6, 15, 15, RED);
-        }
-        for (int u = 7; u <= 25; u += 6) {
-            for (int d : new int[]{13, 18}) this.set(u, 16, d, mod("tiny_fluorescent_light"));
-        }
-        // The shop, lit inside
-        this.fill(3, 28, 4, 10, 28, 37, plastic);
-        this.fill(4, 27, 4, 8, 29, 36, AIR);
-        this.fill(4, 27, FLOOR, FLOOR, 29, 36, mod("floor_tiling"));
-        this.light(4, 27, 29, 36, 15);
-        for (int u : new int[]{5, 9, 19, 23}) this.fill(u, u + 3, 5, 7, 28, 28, Piece.of("minecraft:glass"));
-        this.fill(15, 16, 4, 7, 28, 28, AIR);
-        for (int u = 6; u <= 24; u += 3) {
-            if (u == 15) continue;
-            for (int y = 4; y <= 6; y++) this.set(u, y, 32, mod("double_sided_shelf", "facing=" + this.right.id() + ",stuff=" + (u + y) % 5));
-        }
-        this.fill(3, 28, 10, 10, 27, 27, RED);
-        this.fill(5, 26, 11, 19, 28, 28, WHITE);
-        this.number("324", 15, 12, 28, RED);
-        this.fill(5, 26, 11, 19, 26, 26, light(15), AIR);
-        for (int d : new int[]{1, 30}) {
-            this.fill(30, 30, 4, 13, d, d, mod("power_pole"));
-            this.set(30, 14, d, mod("power_pole_top"));
-        }
+        this.box(Piece.of("minecraft:black_concrete"));
+        // The road runs north to south, a block away from the station
+        this.fill(1, this.plan.length() - 2, 2, 2, 1, this.plan.width() - 2, (x, z) -> mod("concrete11"));
+        this.fill(1, this.plan.length() - 2, 3, 3, 1, this.plan.width() - 2, (x, z) -> mod(x >= 7 && x < 15 ? "road" : "red_dirt"));
+        this.place("level324/gas_station", 65, 15, -63, 13);
+        this.light(5, 11);
     }
 
-    // A street of a cartoon town: a STOP sign, houses of every color, round green hills and a paper sun
+    // The two blocks of this world's Level 94, near its spawn, with the most houses along their street
     private void town() {
-        this.outside(SKY);
-        this.clouds();
-        for (int u = 24; u <= 29; u++) {
-            for (int y = 16; y <= 21; y++) {
-                if (Math.hypot(u - 26.5, y - 18.5) < 3) this.set(u, y, LAST_D, YELLOW);
-            }
-        }
-        for (int u = 0; u <= LAST_U; u++) {
-            for (int d = 0; d <= LAST_D; d++) {
-                double hills = Math.max(dome(u, d, 6, 46, 13, 9), Math.max(dome(u, d, 26, 47, 12, 7), dome(u, d, 16, 47, 9, 5)));
-                int top = FLOOR + (int) Math.round(hills);
-                this.fill(u, u, 0, top, d, d, mod("dirt"));
-                this.set(u, top, d, GRASS);
-            }
-        }
-        this.house(9, 13, this.right, 1, 1);
-        this.house(9, 26, this.right, 3, 0);
-        this.house(22, 13, this.right.opposite(), 2, 0);
-        this.house(22, 26, this.right.opposite(), 0, 1);
-        this.fill(11, 20, FLOOR, FLOOR, 0, 36, mod("concrete9"));
-        this.fill(12, 19, FLOOR, FLOOR, 0, 36, mod("road"));
-        for (int d = 1; d <= 34; d += 4) this.fill(15, 16, FLOOR, FLOOR, d, d + 1, YELLOW);
-        Level94Blueprint.placeStopSign(this.sink(), new StopSign(this.x(21), this.z(6), FLOOR + 1, 2, this.near, -1));
-
-        // The sign over the end of the street
-        this.fill(9, 9, 4, 8, 37, 37, Piece.of("minecraft:oak_log"));
-        this.fill(22, 22, 4, 8, 37, 37, Piece.of("minecraft:oak_log"));
-        this.fill(8, 23, 9, 17, 37, 37, WHITE);
-        this.number("94", 15, 10, 37, RED);
-    }
-
-    // ------------------------------------------------------------------------------------------------
-    // Things in them
-    // ------------------------------------------------------------------------------------------------
-
-    private static Piece mod(String name) {
-        return Piece.of("spb-revamped:" + name);
-    }
-
-    private static Piece mod(String name, String properties) {
-        return Piece.of("spb-revamped:" + name, properties);
-    }
-
-    private static Piece light(int level) {
-        return Piece.of("minecraft:light", "level=" + level);
-    }
-
-    // Away from the rider
-    private Piece pipe(String name) {
-        return mod(name, "facing=" + this.near.id());
-    }
-
-    private void tube(int u, int y, int d) {
-        this.set(u, y, d, mod("thin_fluorescent_light", "face=ceiling,facing=" + this.near.id()));
-    }
-
-    // An open place that ends in a backdrop, full of light if it is the sky
-    private void outside(Piece backdrop) {
-        this.fill(0, LAST_U, 0, LAST_Y, 0, LAST_D, backdrop);
-        this.fill(1, LAST_U - 1, FLOOR + 1, LAST_Y - 1, 0, LAST_D - 1, AIR);
-        if (backdrop == SKY) this.light(1, LAST_U - 1, 0, LAST_D - 1, 15);
-    }
-
-    private void clouds() {
-        for (int[] cloud : new int[][]{{5, 15}, {13, 19}, {21, 13}}) {
-            this.fill(cloud[0] - 3, cloud[0] + 3, cloud[1], cloud[1], LAST_D, LAST_D, WHITE);
-            this.fill(cloud[0] - 2, cloud[0] + 1, cloud[1] + 1, cloud[1] + 1, LAST_D, LAST_D, WHITE);
-        }
-    }
-
-    // Lights every few blocks of the air between those walls: the FUN dimension has no sky
-    private void light(int u0, int u1, int d0, int d1, int level) {
-        for (int u = u0 + 2; u <= u1; u += 5) {
-            for (int d = d0 + 2; d <= d1; d += 5) {
-                for (int y = 5; y < LAST_Y; y += 5) this.fill(u, u, y, y, d, d, light(level), AIR);
-            }
-        }
-    }
-
-    private static double dome(int u, int d, int atU, int atD, double radius, double height) {
-        double r = Math.hypot(u - atU, d - atD) / radius;
-        return r >= 1 ? 0 : height * Math.sqrt(1 - r * r);
-    }
-
-    private void house(int u, int d, Facing facing, int style, int roof) {
-        Level94Blueprint.placeHouse(this.sink(), new House(this.x(u), this.z(d), facing, FLOOR, false, style, roof, Quirk.NONE));
-    }
-
-    // Figures five blocks wide and seven high with a gap between them, around u, from y up, painted on what is at d
-    private void number(String figures, int middle, int y, int d, Piece paint) {
-        int u = middle - (6 * figures.length() - 1) / 2;
-        for (char figure : figures.toCharArray()) {
-            String[] rows = switch (figure) {
-                case '1' -> new String[]{"  #  ", " ##  ", "# #  ", "  #  ", "  #  ", "  #  ", "#####"};
-                case '2' -> new String[]{" ### ", "#   #", "    #", "   # ", "  #  ", " #   ", "#####"};
-                case '3' -> new String[]{"#### ", "    #", "    #", " ### ", "    #", "    #", "#### "};
-                case '4' -> new String[]{"#  # ", "#  # ", "#  # ", "#####", "   # ", "   # ", "   # "};
-                case '9' -> new String[]{" ### ", "#   #", "#   #", " ####", "    #", "    #", " ### "};
-                default -> throw new IllegalArgumentException("No figure " + figure);
-            };
-            for (int row = 0; row < 7; row++) {
-                for (int column = 0; column < 5; column++) {
-                    if (rows[row].charAt(column) == '#') this.set(u + column, y + 6 - row, d, paint);
+        this.box(SKY);
+        int bestI = 1, bestJ = 2, most = -1;
+        for (int region = 0; region < 4; region++) {
+            for (int li = 1; li <= Level94Layout.REGION_W - 3; li++) {
+                for (int lj = 2; lj <= Level94Layout.REGION_H - 2; lj++) {
+                    int i = li - Level94Layout.REGION_W * (region & 1), j = lj - Level94Layout.REGION_H * (region >> 1);
+                    if (!Level94Layout.hasStreet(i, j, Facing.EAST) || !Level94Layout.hasStreet(i + 1, j, Facing.EAST)) continue;
+                    int houses = 0;
+                    for (int block = i; block <= i + 1; block++) {
+                        for (int side = 0; side < 2; side++) {
+                            if (Level94Layout.lot(block, j, side, 0) != null) houses++;
+                            if (Level94Layout.lot(block, j - 1, side, 1) != null) houses++;
+                        }
+                    }
+                    if (houses > most) {
+                        most = houses;
+                        bestI = i;
+                        bestJ = j;
+                    }
                 }
             }
-            u += 6;
         }
+        int minX = bestI * Level94Layout.GRID + 2, minZ = bestJ * Level94Layout.GRID - this.plan.line() + 1;
+        int maxX = minX + this.plan.length() - 3, maxZ = minZ + this.plan.width() - 3;
+        Sink sink = new Sink() {
+            @Override
+            public boolean contains(int x, int z) {
+                return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+            }
+
+            @Override
+            public void set(int x, int y, int z, Piece piece) {
+                int up = y - Level94Layout.BASE_Y + 2;
+                if (this.contains(x, z) && up >= 0 && up < SlideScene.this.plan.height() - 1) SlideScene.this.set(x - minX + 1, up, z - minZ + 1, piece);
+            }
+        };
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) Level94Blueprint.fillColumn(sink, x, z, Level94Layout.BASE_Y - 2);
+        }
+        Level94Blueprint.placeFeatures(sink, minX, minZ, maxX, maxZ);
+        this.light(5, 15);
     }
 
     // ------------------------------------------------------------------------------------------------
     // Blocks
     // ------------------------------------------------------------------------------------------------
 
-    private int x(int u) {
-        return this.north ? u : LAST_U - u;
+    private interface Blocks {
+        void set(int x, int y, int z, Piece piece);
     }
 
-    private int z(int d) {
-        return this.north ? LAST_D - d : d;
+    private interface Structure {
+        void forEach(Blocks blocks);
     }
 
-    private void set(int u, int y, int d, Piece piece) {
-        this.blocks[this.x(u)][y][this.z(d)] = piece;
+    private static Piece mod(String name) {
+        return Piece.of("spb-revamped:" + name);
     }
 
-    private void fill(int u0, int u1, int y0, int y1, int d0, int d1, Piece piece) {
-        this.fill(u0, u1, y0, y1, d0, d1, piece, null);
+    private void set(int x, int y, int z, Piece piece) {
+        this.blocks[x][y][z] = piece;
     }
 
-    // Only where {@code old} is, if there is one
-    private void fill(int u0, int u1, int y0, int y1, int d0, int d1, Piece piece, Piece old) {
-        for (int u = u0; u <= u1; u++) {
+    private void fill(int x0, int x1, int y0, int y1, int z0, int z1, BiFunction<Integer, Integer, Piece> piece) {
+        for (int x = x0; x <= x1; x++) {
             for (int y = y0; y <= y1; y++) {
-                for (int d = d0; d <= d1; d++) {
-                    if (old == null || this.blocks[this.x(u)][y][this.z(d)].equals(old)) this.set(u, y, d, piece);
+                for (int z = z0; z <= z1; z++) this.set(x, y, z, piece.apply(x, z));
+            }
+        }
+    }
+
+    // Walls, floor and ceiling of one block, and nothing inside
+    private void box(Piece wall) {
+        Plan p = this.plan;
+        this.fill(0, p.length() - 1, 0, p.height() - 1, 0, p.width() - 1, (x, z) -> wall);
+        this.fill(1, p.length() - 2, 1, p.height() - 2, 1, p.width() - 2, (x, z) -> AIR);
+    }
+
+    // A structure of the mod from its layer minY up, moved that far, as much of it as fits between the walls
+    private void place(String structure, int minY, int dx, int dy, int dz) {
+        read(structure).forEach((x, y, z, piece) -> {
+            int atX = x + dx, atY = y + dy, atZ = z + dz;
+            if (y < minY || atX < 1 || atY < 1 || atZ < 1 || atX > this.plan.length() - 2 || atY > this.plan.height() - 2 || atZ > this.plan.width() - 2) return;
+            this.set(atX, atY, atZ, piece);
+        });
+    }
+
+    // From the file the game itself reads, without a running game: this is worked out in the tests too
+    private static Structure read(String name) {
+        NbtCompound nbt;
+        try (InputStream in = Objects.requireNonNull(SlideScene.class.getResourceAsStream("/data/spb-revamped/structures/" + name + ".nbt"), name)) {
+            nbt = NbtIo.readCompressed(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(name, e);
+        }
+        List<Piece> palette = nbt.getList("palette", NbtElement.COMPOUND_TYPE).stream().map(NbtCompound.class::cast).map(state -> {
+            NbtCompound properties = state.getCompound("Properties");
+            StringJoiner joined = new StringJoiner(",");
+            for (String key : properties.getKeys()) joined.add(key + "=" + properties.getString(key));
+            return Piece.of(state.getString("Name"), joined.toString());
+        }).toList();
+        NbtList blocks = nbt.getList("blocks", NbtElement.COMPOUND_TYPE);
+        return each -> {
+            for (int i = 0; i < blocks.size(); i++) {
+                NbtCompound block = blocks.getCompound(i);
+                NbtList at = block.getList("pos", NbtElement.INT_TYPE);
+                each.set(at.getInt(0), at.getInt(1), at.getInt(2), palette.get(block.getInt("state")));
+            }
+        };
+    }
+
+    // A quarter turn, clockwise or not, of the way a block faces
+    private static Piece turned(Piece piece, boolean clockwise) {
+        String properties = piece.properties();
+        for (Facing facing : Facing.values()) {
+            String faces = "facing=" + facing.id();
+            if (properties.contains(faces)) {
+                Facing to = clockwise ? facing.clockwise() : facing.clockwise().opposite();
+                return Piece.of(piece.id(), properties.replace(faces, "facing=" + to.id()));
+            }
+        }
+        return piece;
+    }
+
+    // Lights every few blocks of the air: the FUN dimension has no sky
+    private void light(int every, int level) {
+        Piece light = Piece.of("minecraft:light", "level=" + level);
+        for (int x = 1 + every / 2; x < this.plan.length() - 1; x += every) {
+            for (int z = 1 + every / 2; z < this.plan.width() - 1; z += every) {
+                for (int y = 4; y < this.plan.height() - 1; y += every) {
+                    if (this.at(x, y, z).equals(AIR)) this.set(x, y, z, light);
                 }
             }
         }
     }
 
-    // For the parts of Level 94 that build themselves, in the blocks of this set. Not what they dig and pave: that
-    // follows the ground of the real level
-    private Sink sink() {
-        return new Sink() {
-            @Override
-            public boolean contains(int x, int z) {
-                return x >= 0 && x < SIZE_X && z >= 0 && z < SIZE_Z;
-            }
+    /**
+     * Whether something at that place would be inside the tube.
+     */
+    public static boolean inTube(Plan plan, int x, int y, int z) {
+        double radius = (RADIUS + 0.03) * plan.tube();
+        for (double at = x; at <= x + 1; at += 0.5) {
+            double middle = plan.eyes(at) + RAISED;
+            double up = middle - MathHelper.clamp(middle, y, y + 1), side = plan.line() + 0.5 - MathHelper.clamp(plan.line() + 0.5, z, z + 1);
+            if (Math.hypot(up, side) < radius) return true;
+        }
+        return false;
+    }
 
-            @Override
-            public void set(int x, int y, int z, Piece piece) {
-                if (piece.equals(AIR) || piece.id().equals("minecraft:dirt_path")) return;
-                if (this.contains(x, z) && y >= 0 && y < SIZE_Y) SlideScene.this.blocks[x][y][z] = piece;
+    /**
+     * Lamps on a ceiling are only an eighth of a block thick: the tube fits under them.
+     */
+    static boolean leavesRoom(Piece piece) {
+        return piece.equals(AIR) || piece.id().equals("minecraft:light") || piece.properties().contains("face=ceiling");
+    }
+
+    private void makeWay() {
+        for (int x = 0; x < this.plan.length(); x++) {
+            for (int y = 0; y < this.plan.height(); y++) {
+                for (int z = 0; z < this.plan.width(); z++) {
+                    if (inTube(this.plan, x, y, z) && !leavesRoom(this.at(x, y, z))) this.set(x, y, z, AIR);
+                }
             }
-        };
+        }
     }
 }

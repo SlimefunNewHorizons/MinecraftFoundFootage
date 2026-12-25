@@ -47,11 +47,12 @@ public class SlideSeatEntity extends Entity {
     private static final double MOUNT_OFFSET = -(EYE - 0.35);
     // A turn bigger than this in one tick is the jump to the tube, not a curve
     private static final float MAX_FOLLOW_TURN = 30;
-    private static final float MAX_TILT_CHANGE = 2.5F;
+    // Between the levels the tube goes over the edge of a dive at once; the last stretch is gentler
+    private static final float MAX_TILT_CHANGE = 6, LAST_TILT_CHANGE = 2.5F;
     private static final float MAX_FOV_BOOST = 0.15F;
     private static final TrackedData<Integer> COLOR = DataTracker.registerData(SlideSeatEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> STEP = DataTracker.registerData(SlideSeatEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    // The ids of the levels with a stop, joined by commas, in the order of the stops
+    // The ids of the levels the tube goes through, joined by commas, in order
     private static final TrackedData<String> LEVELS = DataTracker.registerData(SlideSeatEntity.class, TrackedDataHandlerRegistry.STRING);
 
     // The player entity itself, not its UUID: after a respawn the UUID belongs to a new entity that must stay off
@@ -101,7 +102,7 @@ public class SlideSeatEntity extends Entity {
     }
 
     public SlidePath.Ride ride() {
-        return SlidePath.ride(this.color(), this.levels().size());
+        return SlidePath.ride(this.color(), this.levels());
     }
 
     /**
@@ -182,8 +183,8 @@ public class SlideSeatEntity extends Entity {
             } else {
                 this.refreshPositionAndAngles(p.x, p.y, p.z, yaw, 0);
             }
-            // The rumble of the slide starts again with every stretch of the ride, and is silent at the stops
-            if (k == 0 || ride.stops().stream().anyMatch(stop -> stop.end() == k)) {
+            // The rumble of the slide starts again on the way out of every level, and dies down in the next
+            if (k == 0 || ride.levels().stream().anyMatch(level -> level.end() == k)) {
                 SPBRevamped.sendPersonalPlaySoundPacket(player, ModSounds.FUN_SLIDE, 1.0f, 1.0f);
             }
         }
@@ -215,7 +216,8 @@ public class SlideSeatEntity extends Entity {
             this.pendingYaw += turn;
         }
         // The look tilts down the drops and back up, a little at a time
-        float tilt = this.tilt + MathHelper.clamp(this.slopeAt(this.shown) - this.tilt, -MAX_TILT_CHANGE, MAX_TILT_CHANGE);
+        float most = this.shown - SlidePath.ENTRY_TICKS < this.ride().ending() ? MAX_TILT_CHANGE : LAST_TILT_CHANGE;
+        float tilt = this.tilt + MathHelper.clamp(this.slopeAt(this.shown) - this.tilt, -most, most);
         this.pendingPitch += tilt - this.tilt;
         this.tilt = tilt;
 

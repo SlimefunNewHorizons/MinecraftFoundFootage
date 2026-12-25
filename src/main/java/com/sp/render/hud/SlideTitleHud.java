@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * At each stop of a FUN slide, the name of the level in the window, like a camcorder title: a small red "● REC",
- * the name in big letters and a short line under it, fading in and out with the look at the window.
+ * In each level a FUN slide goes through, its name for a while, like a camcorder title: a small red "● REC", the name
+ * in big letters and a short line under it, fading in and out.
  */
 public class SlideTitleHud implements HudRenderCallback {
     /**
@@ -29,17 +29,17 @@ public class SlideTitleHud implements HudRenderCallback {
         if (client.player == null || !(client.player.getVehicle() instanceof SlideSeatEntity seat)) return;
         SlideCamera.View view = view(seat, tickDelta);
         List<String> levels = seat.levels();
-        if (view.stop() < 0 || view.stop() >= levels.size() || view.lookWeight() <= 0) return;
+        if (view.level() < 0 || view.title() <= 0) return;
 
-        String id = levels.get(view.stop());
+        String id = levels.get(view.level());
         Text name = Text.literal(Text.translatable("spb-revamped.level." + id + ".name").getString().toUpperCase(Locale.ROOT));
         Text description = Text.translatable("spb-revamped.level." + id + ".desc");
         // Text with almost no alpha is drawn opaque, so start the fade a little above zero
-        int alpha = Math.max(8, (int) (view.lookWeight() * 255)) << 24;
+        int alpha = Math.max(8, (int) (view.title() * 255)) << 24;
         int width = context.getScaledWindowWidth(), height = context.getScaledWindowHeight();
         int y = height * 2 / 3;
         // Some of the levels are as white as the letters
-        context.fill(0, y - 6, width, y + 40, (int) (view.lookWeight() * 120) << 24);
+        context.fill(0, y - 6, width, y + 40, (int) (view.title() * 120) << 24);
 
         context.getMatrices().push();
         context.getMatrices().translate(width / 2.0F, y, 0);

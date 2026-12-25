@@ -3,7 +3,7 @@ package com.sp.render.slide;
 import com.sp.SPBRevamped;
 import com.sp.entity.client.model.BoneBuffers;
 import com.sp.entity.custom.SlideSeatEntity;
-import com.sp.world.fun.SlideCamera;
+import com.sp.render.RenderLayers;
 import com.sp.world.fun.SlidePath;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -22,19 +22,20 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import java.util.List;
 import java.util.Locale;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Draws the tube of a FUN slide around whoever rides it on this computer; nobody else is in there. With the world and
  * not as the look of the seat: the game leaves out entities whose piece of the world is still loading, and the rider
- * goes through a new one every second. The lights run ahead of the rider, and go down at the stops, where the view is
- * outside.
+ * goes through a new one every second. The lights run ahead of the rider.
  */
 public final class SlideTubeRenderer {
     private static final int BEHIND = 3, AHEAD = 16;
     // Ticks the lights take to come on after the dark start, and to go out at the bottom
     private static final float LIGHTS_ON = 24, LIGHTS_OUT = 10;
+    private static final Identifier GLASS = new Identifier(SPBRevamped.MOD_ID, "textures/entity/slide/glass.png");
 
     private final BoneBuffers buffers = new BoneBuffers();
     private SlidePath.Ride ride;
@@ -49,9 +50,27 @@ public final class SlideTubeRenderer {
         WorldRenderEvents.AFTER_ENTITIES.register(new SlideTubeRenderer()::render);
     }
 
+    /**
+     * The level the player of this computer is in or on the way to on a slide; null after the last, or on no slide.
+     */
+    public static SlidePath.Stretch levelAhead() {
+        double step = tubeStep();
+        return step < 0 ? null : ((SlideSeatEntity) MinecraftClient.getInstance().player.getVehicle()).ride().levelAt(step);
+    }
+
+    private static double tubeStep() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.player != null && client.player.getVehicle() instanceof SlideSeatEntity seat ? seat.tubeStep(client.getTickDelta()) : -1;
+    }
+
     private void render(WorldRenderContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || !(client.player.getVehicle() instanceof SlideSeatEntity seat)) return;
+        if (client.player == null || !(client.player.getVehicle() instanceof SlideSeatEntity seat)) {
+            this.buffers.close();
+            this.ride = null;
+            this.mesh = null;
+            return;
+        }
         // There is no getting off halfway down, whatever the game says
         client.inGameHud.setOverlayMessage(Text.empty(), false);
         double step = seat.tubeStep(context.tickDelta());
@@ -66,33 +85,42 @@ public final class SlideTubeRenderer {
         matrices.push();
         Vec3d origin = this.mesh.origin().subtract(context.camera().getPos());
         matrices.translate(origin.x, origin.y, origin.z);
+        double here = this.mesh.segmentAt(step);
+        float on = (float) MathHelper.clamp(Math.min(0.3 + step / LIGHTS_ON, (this.ride.points().size() - step) / LIGHTS_OUT), 0, 1);
+        int first = Math.max(0, (int) here - BEHIND), last = Math.min(this.mesh.size() - 1, (int) here + AHEAD);
         Identifier texture = new Identifier(SPBRevamped.MOD_ID, "textures/entity/slide/tube_" + seat.color().name().toLowerCase(Locale.ROOT) + ".png");
-        RenderLayer layer = RenderLayer.getEntityCutoutNoCull(texture);
+        this.layer(context, RenderLayer.getEntityCutoutNoCull(texture), texture, matrices.peek(), draw -> {
+            for (int i = first; i <= last; i++) {
+                // Waves of light that run down the tube, a little faster than the rider
+                double wave = 0.5 + 0.5 * Math.cos(MathHelper.TAU * (i / 5.0 - (seat.age + context.tickDelta()) / 16.0));
+                SlideTubeMesh.Segment segment = this.mesh.segment(i);
+                draw.accept(segment.tube(), segment.glass().length > 0 ? on : on * (float) (0.62 + 0.38 * wave * wave));
+                draw.accept(segment.lamps(), on * (float) (0.75 + 0.25 * wave));
+            }
+        });
+        // From the far end to the near one
+        this.layer(context, BoneBuffers.usable() ? RenderLayers.getSlideGlass(GLASS) : RenderLayer.getEntityTranslucentEmissive(GLASS), GLASS, matrices.peek(), draw -> {
+            for (int i = last; i >= first; i--) draw.accept(this.mesh.segment(i).glass(), 1F);
+        });
+        matrices.pop();
+    }
+
+    private void layer(WorldRenderContext context, RenderLayer layer, Identifier texture, MatrixStack.Entry entry, Consumer<BiConsumer<float[], Float>> pieces) {
         boolean direct = BoneBuffers.usable();
         if (direct) {
             layer.startDrawing();
             // So close to the eyes its pixels would show
-            client.getTextureManager().getTexture(texture).setFilter(true, false);
+            MinecraftClient.getInstance().getTextureManager().getTexture(texture).setFilter(true, false);
         }
-
-        double here = this.mesh.segmentAt(step);
-        float on = (float) MathHelper.clamp(Math.min(0.3 + step / LIGHTS_ON, (this.ride.points().size() - step) / LIGHTS_OUT), 0, 1);
-        float dim = on * (1 - 0.6F * SlideCamera.at(this.ride, step).lookWeight());
-        List<SlideTubeMesh.Segment> segments = this.mesh.segments();
-        int last = Math.min(segments.size() - 1, (int) here + AHEAD);
-        for (int i = Math.max(0, (int) here - BEHIND); i <= last; i++) {
-            // Waves of light that run down the tube, a little faster than the rider
-            double wave = 0.5 + 0.5 * Math.cos(MathHelper.TAU * (i / 5.0 - (seat.age + context.tickDelta()) / 16.0));
-            this.draw(segments.get(i).tube(), dim * (float) (0.62 + 0.38 * wave * wave), direct, layer, context.consumers(), matrices.peek());
-            this.draw(segments.get(i).lamps(), on * (float) (0.75 + 0.25 * wave), direct, layer, context.consumers(), matrices.peek());
-        }
+        pieces.accept((quads, bright) -> {
+            if (quads.length > 0) this.draw(quads, bright, direct, layer, context.consumers(), entry);
+        });
         if (direct) {
             VertexBuffer.unbind();
             layer.endDrawing();
         } else if (context.consumers() instanceof VertexConsumerProvider.Immediate immediate) {
             immediate.draw(layer);
         }
-        matrices.pop();
     }
 
     private void draw(float[] quads, float bright, boolean direct, RenderLayer layer, VertexConsumerProvider consumers, MatrixStack.Entry entry) {
