@@ -439,11 +439,15 @@ public class SPBRevampedClient implements ClientModInitializer {
                             shaderProgram.setInt("blackScreen", 0);
                         }
 
-                        if (client.world.getRegistryKey() == BackroomsLevels.LEVEL1_WORLD_KEY) {
+                        SlidePath.Stretch slide = SlideTubeRenderer.levelAhead();
+                        boolean slideLevel1 = slide != null && slide.level().equals("level1");
+                        if (client.world.getRegistryKey() == BackroomsLevels.LEVEL1_WORLD_KEY || slideLevel1) {
                             shaderProgram.setInt("TogglePuddles", 1);
                         } else {
                             shaderProgram.setInt("TogglePuddles", 0);
                         }
+                        // The top of the floor of Level 1
+                        shaderProgram.setFloat("PuddleHeight", slideLevel1 ? slide.corner().getY() + 2 : 21);
 
 
                         shaderProgram.setVector("shadowColor", PoolroomsDayCycle.getLightColor());

@@ -210,7 +210,7 @@ vec4 getPuddlesFrFr(
     );
 }
 
-vec4 getPuddles(vec4 fragColor, vec2 texCoord, vec4 normal, vec3 cameraBobOffset, sampler2D DiffuseSampler0, sampler2D DepthSampler, sampler2D NoiseTexture, sampler2D NoiseTexture2){
+vec4 getPuddles(vec4 fragColor, vec2 texCoord, vec4 normal, vec3 cameraBobOffset, sampler2D DiffuseSampler0, sampler2D DepthSampler, sampler2D NoiseTexture, sampler2D NoiseTexture2, float height){
     return getPuddlesFrFr(
         fragColor,
         texCoord,
@@ -220,7 +220,7 @@ vec4 getPuddles(vec4 fragColor, vec2 texCoord, vec4 normal, vec3 cameraBobOffset
         DepthSampler,
         NoiseTexture,
         NoiseTexture2,
-        21,
+        height,
         .5,
         .8,
         .85

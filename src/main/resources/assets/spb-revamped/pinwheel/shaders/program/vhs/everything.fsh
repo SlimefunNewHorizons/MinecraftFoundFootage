@@ -39,6 +39,7 @@ uniform vec2 Velocity;
 uniform int FogToggle;
 uniform int blackScreen;
 uniform int TogglePuddles;
+uniform float PuddleHeight;
 uniform float GameTime;
 uniform float sunsetTimer;
 uniform vec3 shadowColor;
@@ -105,7 +106,7 @@ void main() {
 		#ifdef PUDDLES
 		if ((!(compat.a > 0.0) && !(compat2.a > 0.0) && !isEntity(TransparentMat)) || OpaqueMat == 22) {
 			if (TogglePuddles == 1) {
-                color = getPuddles(color, texCoord, vec4(worldToViewSpaceDirection(normalize(vec3(0.0,1.0,0.0))), 1.0), cameraBobOffset, DiffuseSampler0, TransparentDepthSampler, NoiseTexture, NoiseTexture2);
+                color = getPuddles(color, texCoord, vec4(worldToViewSpaceDirection(normalize(vec3(0.0,1.0,0.0))), 1.0), cameraBobOffset, DiffuseSampler0, TransparentDepthSampler, NoiseTexture, NoiseTexture2, PuddleHeight);
             }
 
             #ifdef LEVEL324
