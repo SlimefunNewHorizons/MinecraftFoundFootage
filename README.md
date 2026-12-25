@@ -46,8 +46,9 @@ you **get up** with a short animation.
 
 1. **The lobby.** A party room with tables, cakes, confetti and balloons. The Partygoers follow you around, but never
    come closer than 3 blocks. Here you are safe.
-2. **The slides.** Three closed slides: red, blue and yellow. While you slide down, every window shows a small set
-   of one of the levels still to come, with its name on the screen. Every slide drops you somewhere random in the maze.
+2. **The slides.** Three closed slides: red, blue and yellow. The tube goes through a piece of every level
+   still to come, built at its real size, and is made of glass in there. Its name comes up on the screen. Between two
+   levels there is a steep dive or a sharp swerve. Every slide drops you somewhere random in the maze.
 3. **The maze.** Corridors and doors. Doors only lead to safe rooms with cupcakes: eating one gives Speed II for 8
    seconds. Close the doors behind you to stay safe.
 4. **The music.** While the happy music plays, the Partygoers are frozen. When it cuts out with a record scratch, the
